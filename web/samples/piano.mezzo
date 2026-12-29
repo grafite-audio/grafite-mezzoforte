@@ -1,0 +1,109 @@
+{
+  "format": "grafite.mezzoforte",
+  "version": 1,
+  "page": {
+    "width": 210,
+    "height": 297,
+    "margins": {
+      "top": 15,
+      "right": 15,
+      "bottom": 15,
+      "left": 15
+    },
+    "blankPages": 2
+  },
+  "style": {
+    "staffHeight": 7,
+    "staffDistance": 9,
+    "systemDistance": 13,
+    "headerGap": 8
+  },
+  "layers": [
+    {
+      "id": "background",
+      "visible": true,
+      "locked": false,
+      "export": true
+    },
+    {
+      "id": "staves",
+      "visible": true,
+      "locked": false,
+      "export": true
+    },
+    {
+      "id": "music",
+      "visible": true,
+      "locked": false,
+      "export": true
+    },
+    {
+      "id": "annotations",
+      "visible": true,
+      "locked": false,
+      "export": true
+    },
+    {
+      "id": "text",
+      "visible": true,
+      "locked": false,
+      "export": true
+    }
+  ],
+  "freeItems": [
+    {
+      "id": "t1",
+      "type": "text",
+      "role": "title",
+      "text": "Nocturne",
+      "layer": "text",
+      "page": 1,
+      "anchor": {
+        "h": "center",
+        "v": "margin-top",
+        "dx": 0,
+        "dy": 0
+      },
+      "font": {
+        "size": 24,
+        "bold": true
+      }
+    },
+    {
+      "id": "t2",
+      "type": "text",
+      "role": "composer",
+      "text": "Composer",
+      "layer": "text",
+      "page": 1,
+      "anchor": {
+        "h": "margin-right",
+        "v": "margin-top",
+        "dx": 0,
+        "dy": 14
+      },
+      "font": {
+        "size": 11
+      }
+    }
+  ],
+  "parts": [
+    {
+      "id": "p1",
+      "name": "Piano",
+      "staves": [
+        {
+          "id": "s1",
+          "clef": "G2"
+        },
+        {
+          "id": "s2",
+          "clef": "F4"
+        }
+      ]
+    }
+  ],
+  "measures": [],
+  "voices": [],
+  "spans": []
+}

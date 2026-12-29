@@ -1,0 +1,12 @@
+{
+  "name": "grafite-mezzoforte",
+  "version": "0.6.0",
+  "description": "Mezzoforte: the GRAFITE music notation editor for the browser",
+  "private": true,
+  "type": "module",
+  "engines": { "node": ">=20" },
+  "scripts": {
+    "start": "python3 run.py",
+    "test": "node --test tests/*.test.js && python3 -m unittest discover -s tests"
+  }
+}

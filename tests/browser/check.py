@@ -1,0 +1,651 @@
+#!/usr/bin/env python3
+"""Drive the editor in a real browser and measure the printed page.
+
+Optional: it needs Playwright, pdfplumber and Chrome.
+
+    python3 tests/browser/check.py [--chrome PATH] [--shots DIR]
+"""
+import argparse
+import json
+import struct
+import sys
+import threading
+from http.server import ThreadingHTTPServer
+from pathlib import Path
+
+import pdfplumber
+from playwright.sync_api import sync_playwright
+
+sys.path.insert(0, str(Path(__file__).resolve().parents[2]))
+import run  # noqa: E402
+
+MM = 25.4 / 72   # millimetres per PDF point
+CTRL = "ControlOrMeta"
+
+
+def near(actual, expected, tolerance, what):
+    assert abs(actual - expected) <= tolerance, f"{what}: {actual}, expected {expected}"
+
+
+def wait_for(page, expression):
+    """Poll from outside: the security policy blocks Playwright's own polling."""
+    for _ in range(100):
+        if page.evaluate(expression):
+            return
+        page.wait_for_timeout(50)
+    raise AssertionError(f"never true: {expression}")
+
+
+def check_notes(page, url, shot):
+    """Phase 2: write a melody with the keyboard, then change it."""
+    problems = []
+    page.on("console", lambda m: m.type in ("error", "warning") and problems.append(m.text))
+    page.on("pageerror", lambda e: problems.append(str(e)))
+    page.on("dialog", lambda d: d.accept())
+    page.goto(url)
+    page.wait_for_selector(".page svg")
+
+    def saved():
+        page.wait_for_timeout(250)      # Chrome drops downloads that come too fast
+        with page.expect_download() as info:
+            page.click("[data-command=save]")
+        return json.loads(Path(info.value.path()).read_text("utf-8"))
+
+    def melody(score, staff="s1", voice=1):
+        voices = {v["measure"]: v for v in score["voices"] if v["staff"] == staff and v["voice"] == voice}
+        def name(e):
+            pitch = "+".join(n["step"] + {1: "#", -1: "b", 0: ""}[n["alter"]] + str(n["octave"]) for n in e.get("notes", [])) or "r"
+            return pitch + ("/%d:%d" % tuple(e["dur"]) if "dur" in e else "")
+        return [" ".join(name(e) for e in voices[m["id"]]["events"]) if m["id"] in voices else "-" for m in score["measures"]]
+
+    def field(label):
+        return page.locator("#properties label.field", has=page.locator("span", has_text=label)).first.locator("input,select,textarea")
+
+    def middle(selector):
+        box = page.locator(selector).first.bounding_box()
+        return box["x"] + box["width"] / 2, box["y"] + box["height"] / 2
+
+    # 32 measures without touching the mouse.
+    page.locator("#pages").focus()
+    page.keyboard.press("n")
+    assert page.get_attribute("#notes", "aria-pressed") == "true"
+    phrase = ["5cdef", "4gfed5c0", "6e5.f4d", "7c"]
+    for i in range(8):
+        for keys in phrase:
+            for key in keys:
+                page.keyboard.press(key)
+    shot("writing")
+    page.keyboard.press("Escape")
+    score = saved()
+    written = melody(score)
+    assert len(written) == 32, len(written)
+    assert written[0] == "C5/1:4 D5/1:4 E5/1:4 F5/1:4", written[0]
+    assert written[1] == "G5/1:8 F5/1:8 E5/1:8 D5/1:8 C5/1:4 r/1:4", written[1]
+    assert written[2] == "E5/1:2 F5/3:8 D5/1:8", written[2]
+    assert all("r" not in m for i, m in enumerate(written) if i % 4 != 1)
+    assert page.inner_text("#notice") == "", page.inner_text("#notice")
+
+    # The last note can be moved, sharpened and taken back while writing.
+    page.click("[data-command=new]")
+    page.locator("#pages").focus()
+    for key in ["n", "5", "g", "ArrowUp", "+", "a", "Shift+ArrowDown", "b", "Backspace", "4", "c", "0"]:
+        page.keyboard.press(key)
+    assert melody(saved())[0] == "A#4/1:4 A#3/1:4 C4/1:8 r/1:8 r/1:4", melody(saved())[0]
+    page.keyboard.press("n")
+
+    # Undo goes back to empty manuscript paper.
+    while page.is_enabled("#undo"):
+        page.click("#undo")
+    assert saved()["measures"] == []
+
+    # Mouse: a click writes at the height of the pointer.
+    page.click("#notes")
+    page.keyboard.press("5")
+    lines = page.locator('.page [data-id="s1"]').first.bounding_box()
+    space = lines["height"] / 4
+    page.mouse.move(lines["x"] + 85, lines["y"] + 3 * space)
+    assert page.locator(".ghost").count() == 1
+    shot("ghost")
+    page.mouse.click(lines["x"] + 85, lines["y"] + 3 * space)
+    assert melody(saved())[0] == "G4/1:4 r/1:4 r/1:2", melody(saved())[0]
+    page.keyboard.press("Escape")
+
+    # Dragging a note changes its pitch; keys change the selected note.
+    note = page.locator('.page [data-id="e1"]')
+    x, y = middle('[data-id="n1"]')
+    page.mouse.move(x, y); page.mouse.down(); page.mouse.move(x, y - 2 * space, steps=5); page.mouse.up()
+    assert melody(saved())[0].startswith("D5/1:4"), melody(saved())[0]
+    assert note.count() == 1 and page.inner_text("#selection").startswith("D5 · quarter")
+    for key in ["ArrowDown", "-", "6"]:
+        page.keyboard.press(key)
+    assert melody(saved())[0] == "Cb5/1:2 r/1:2", melody(saved())[0]
+    page.locator("#properties button", has_text="♮").click()
+    page.keyboard.press(".")
+    assert melody(saved())[0] == "C5/3:4 r/1:4", melody(saved())[0]
+    page.locator("#pages").focus()
+
+    # Measures: time, key, clef, insertion and removal.
+    page.select_option("#sample", "ode-to-joy")
+    wait_for(page, "document.querySelector('#properties').textContent.includes('Page') && !!document.querySelector('.page [data-id=e40]')")
+    shot("ode")
+    original = melody(saved())
+    slot = page.locator('.page [data-id="s1"]').first.bounding_box()
+    page.mouse.click(slot["x"] + slot["width"] - 30, slot["y"] + 3)
+    page.mouse.click(slot["x"] + slot["width"] - 30, slot["y"] - 14)
+    assert page.inner_text("#selection").startswith("Measure"), page.inner_text("#selection")
+    field("Key signature").select_option("-3")
+    assert melody(saved()) == original
+    field("Time signature").select_option("3/4")
+    assert "too full" in page.inner_text("#notice") and page.locator(".overlay .issue").count() > 3
+    shot("overfull")
+    page.click("#undo"); page.click("#undo")
+    page.locator("#properties button", has_text="Insert before").click()
+    assert len(melody(saved())) == 17
+    page.locator("#properties button", has_text="Delete").click()
+    assert len(melody(saved())) == 16
+    page.click("#undo"); page.click("#undo")
+    assert melody(saved()) == original
+    # All notes up an octave, in one step.
+    page.locator("#pages").focus()
+    page.keyboard.press(f"{CTRL}+a")
+    assert "notes selected" in page.inner_text("#selection")
+    page.keyboard.press("Shift+ArrowUp")
+    assert melody(saved())[0].startswith("F#5/1:4")
+    page.click("#undo")
+    assert melody(saved()) == original
+
+    # Two staves: writing in the lower one lines up with the upper one.
+    page.click("[data-command=new]")
+    field("Ensemble").select_option("piano")
+    page.locator("#pages").focus()
+    for key in ["n", "5", "c", "d", "e", "f", "ArrowLeft", "ArrowLeft", "ArrowLeft", "ArrowLeft", "Alt+ArrowDown", "6", "c", "g"]:
+        page.keyboard.press(key)
+    score = saved()
+    assert melody(score, "s2")[0] == "C3/1:2 G2/1:2" or melody(score, "s2")[0] == "C3/1:2 G3/1:2", melody(score, "s2")
+    shot("piano-notes")
+    page.keyboard.press("Escape")
+
+    # The page tab stays within reach while writing, and writing goes on.
+    page.click("[data-command=new]")
+    page.locator("#pages").focus()
+    page.keyboard.press("n")
+    page.get_by_role("tab", name="Page").click()
+    field("Staff height").fill("8"); page.keyboard.press("Tab")
+    shot("page-while-writing")
+    assert page.get_attribute("#notes", "aria-pressed") == "true"
+    page.get_by_role("tab", name="Writing").click()
+    assert page.locator("#properties .durations").count() == 1
+    page.locator("#pages").focus()
+
+    # Chords, triplets and a note over the barline.
+    for key in ["6", "c", "Shift+E", "Shift+G", "u", "4", "g", "a", "b", "5", "c", "4", "0", "u", "6", "d", "7", "e", "5", "f", "t"]:
+        page.keyboard.press(key)
+    shot("chords")
+    score = saved()
+    assert score["style"]["staffHeight"] == 8
+    assert melody(score)[0] == "C5+E5+G5/1:2 G5/1:8 A5/1:8 B5/1:8 C6/1:4 r/1:8", melody(score)[0]
+    assert melody(score)[1:3] == ["D6/1:2 E6/1:2", "E6/1:2 F6/1:4 F6/1:4"], melody(score)
+    assert [s["type"] for s in score["spans"]] == ["tie", "tie"]
+    page.keyboard.press("Escape")
+
+    # One note of a chord: select, move, delete.
+    x, y = middle('[data-id="n2"]')
+    page.mouse.click(x, y)
+    assert page.inner_text("#selection").startswith("E5 ·"), page.inner_text("#selection")
+    before = page.locator('[data-id="n2"]').get_attribute("transform")
+    page.mouse.move(x, y); page.mouse.down(); page.mouse.move(x, y + 5, steps=3)
+    assert before in page.locator('[data-id="n2"]').get_attribute("transform")
+    page.keyboard.press("Escape"); page.mouse.up()
+    assert page.locator('[data-id="n2"]').get_attribute("transform") == before
+    page.keyboard.press("ArrowDown")
+    assert melody(saved())[0].startswith("C5+D5+G5/"), melody(saved())[0]
+    page.keyboard.press("Delete")
+    assert melody(saved())[0].startswith("C5+G5/"), melody(saved())[0]
+    # Moving one tied note moves the other.
+    tied = [v for v in saved()["voices"] if v["measure"] == "m2"][0]["events"][1]["id"]
+    page.mouse.click(*middle(f'[data-id="{tied}"] path'))
+    page.keyboard.press("ArrowUp")
+    assert melody(saved())[1:3] == ["D6/1:2 F6/1:2", "F6/1:2 F6/1:4 F6/1:4"], melody(saved())
+    page.keyboard.press("t")
+    assert len(saved()["spans"]) == 1
+
+    # A second voice, written with the keyboard and with the mouse.
+    page.click("[data-command=new]")
+    page.locator("#pages").focus()
+    for key in ["n", "5", "e", "f", "g", "a", "ArrowLeft", "ArrowLeft", "ArrowLeft", "ArrowLeft", "v", "ArrowRight", "5", "c"]:
+        page.keyboard.press(key)
+    assert "voice 2" in page.inner_text("#selection")
+    score = saved()
+    assert melody(score)[0] == "E5/1:4 F5/1:4 G5/1:4 A5/1:4", melody(score)[0]
+    assert melody(score, voice=2)[0] == "r/1:4 C4/1:4 r/1:2", melody(score, voice=2)[0]
+    third = score["voices"][0]["events"][2]["id"]
+    x, _ = middle(f'[data-id="{third}"] path')
+    lines = page.locator('.page [data-id="s1"]').first.bounding_box()
+    page.mouse.click(x, lines["y"] + lines["height"])       # the bottom line, on beat 3
+    assert melody(saved(), voice=2)[0] == "r/1:4 C4/1:4 E4/1:4 r/1:4", melody(saved(), voice=2)[0]
+    assert melody(saved())[0] == melody(score)[0]
+    page.keyboard.press("Escape")
+    page.select_option("#sample", "small-study")
+    wait_for(page, "document.querySelector('#file-name').textContent.startsWith('Small Study')")
+    page.wait_for_timeout(200)
+    shot("study")
+    page.click("[data-command=new]")
+    field("Ensemble").select_option("quartet")
+    shot("quartet")
+    assert not problems, problems
+
+
+def check_signs(page, url, shot):
+    """Phase 3: slurs, hairpins, lyrics, chord symbols and names, by keyboard and mouse."""
+    problems = []
+    page.on("console", lambda m: m.type in ("error", "warning") and problems.append(m.text))
+    page.on("pageerror", lambda e: problems.append(str(e)))
+    page.on("dialog", lambda d: d.accept())
+    page.goto(url)
+    page.wait_for_selector(".page svg")
+    press = page.keyboard.press
+
+    def saved():
+        page.wait_for_timeout(250)
+        with page.expect_download() as info:
+            page.click("[data-command=save]")
+        return json.loads(Path(info.value.path()).read_text("utf-8"))
+
+    def events(score):
+        return [e for v in score["voices"] for e in v["events"]]
+
+    def field(label):
+        return page.locator("#properties label.field", has=page.locator("span", has_text=label)).first.locator("input,select,textarea")
+
+    def middle(selector):
+        box = page.locator(selector).first.bounding_box()
+        return box["x"] + box["width"] / 2, box["y"] + box["height"] / 2
+
+    def click_note(score, number, **options):
+        name = events(score)[number]["id"]
+        x, y = middle(f'[data-id="{name}"] path')
+        for key in options.get("modifiers", []):
+            page.keyboard.down(key)
+        page.mouse.click(x, y)
+        for key in options.get("modifiers", []):
+            page.keyboard.up(key)
+
+    # Two measures, with a slur opened and closed while writing.
+    page.click("[data-command=new]")
+    page.locator("#pages").focus()
+    for key in "n5c":
+        press(key)
+    press("s")
+    assert "slur open" in page.inner_text("#selection")
+    for key in "defgabc":
+        press(key)
+        if key == "f":
+            press("Shift+S")
+            press("s")
+    press("Escape")
+    score = saved()
+    notes = [e["id"] for e in events(score)]
+    assert [(x["type"], x["from"], x["to"]) for x in score["spans"]] == [("slur", notes[0], notes[3])], score["spans"]
+    assert events(score)[3]["articulations"] == ["staccato"]
+
+    # Hairpin and dynamics on a selection.
+    click_note(score, 4)
+    click_note(score, 7, modifiers=["Shift"])
+    press("<")
+    page.click('#properties button[title="Dynamic mf"]')
+    score = saved()
+    assert [x["type"] for x in score["spans"]] == ["slur", "crescendo"]
+    assert score["marks"] == [{"id": "k1", "type": "dynamic", "measure": "m2", "staff": "s1", "onset": [0, 1], "text": "mf"}], score["marks"]
+
+    # Lyrics go from note to note; Backspace goes back.
+    click_note(score, 0)
+    press("l")
+    page.keyboard.type("Twin-kle ")
+    page.keyboard.type("lit")
+    shot("lyrics")
+    page.keyboard.type("-tle star_")
+    press("Backspace")
+    assert page.locator(".sign-editor").input_value() == "star"
+    press("ArrowDown")
+    page.keyboard.type("two")
+    press("Escape")
+    words = [e.get("lyrics") for e in events(saved())]
+    assert words[:4] == [[{"verse": 1, "text": "Twin", "hyphen": True}], [{"verse": 1, "text": "kle"}],
+                         [{"verse": 1, "text": "lit", "hyphen": True}], [{"verse": 1, "text": "tle"}]], words
+    assert words[4] == [{"verse": 1, "text": "star", "extend": True}, {"verse": 2, "text": "two"}], words[4]
+    assert words[5] is None
+
+    # Chord symbols, words and fingering.
+    click_note(score, 0)
+    press("h")
+    page.keyboard.type("Bbm7  F#7")
+    press("Enter")
+    chords = [(m["onset"], m["text"]) for m in saved()["marks"] if m["type"] == "chord"]
+    assert chords == [([0, 1], "Bbm7"), ([1, 2], "F#7")], chords
+    click_note(score, 5)
+    page.click('#properties button:has-text("Words")')
+    page.keyboard.type("dolce e legato")
+    press("Enter")
+    click_note(score, 0)
+    field("Fingering").fill("2")
+    field("Fingering").press("Tab")
+    field("Tempo words").fill("Andante")
+    field("Tempo words").press("Tab")
+    field("Beats per minute").fill("72")
+    field("Beats per minute").press("Tab")
+    score = saved()
+    assert events(score)[0]["notes"][0]["fingering"] == "2"
+    assert [m for m in score["marks"] if m["type"] == "tempo"][0]["bpm"] == 72
+    assert [m for m in score["marks"] if m["type"] == "direction"][0]["text"] == "dolce e legato"
+
+    # Signs are selected, dragged, moved with the arrows and put back.
+    x, y = middle('[data-id="k1"]')
+    page.mouse.move(x, y)
+    page.mouse.down()
+    page.mouse.move(x, y + 30, steps=5)
+    page.mouse.up()
+    mark = saved()["marks"][0]
+    near(mark["offset"]["dy"], 30 / (96 / 25.4) / (score["style"]["staffHeight"] / 4), 0.05, "drag of a sign")
+    assert "Dynamic: mf" in page.inner_text("#selection")
+    press("ArrowUp")
+    press("ArrowUp")
+    near(saved()["marks"][0]["offset"]["dy"], mark["offset"]["dy"] - 0.5, 1e-6, "arrows on a sign")
+    page.click('#properties button:has-text("Reset position")')
+    assert "offset" not in saved()["marks"][0]
+    page.mouse.dblclick(*middle('[data-id="k1"]'))
+    page.keyboard.type("p")
+    press("Enter")
+    assert saved()["marks"][0]["text"] == "p"
+    shot("signs")
+    press("Delete")
+    assert "k1" not in [m["id"] for m in saved()["marks"]]
+    press(f"{CTRL}+z")
+
+    # A pasted text fills one note for each syllable.
+    click_note(score, 0)
+    press("l")
+    page.evaluate("""() => {
+      const data = new DataTransfer();
+      data.setData("text", "One two-three four");
+      document.querySelector(".sign-editor").dispatchEvent(new ClipboardEvent("paste", {clipboardData: data, cancelable: true, bubbles: true}));
+    }""")
+    words = [e["lyrics"][0]["text"] for e in events(saved())[:4]]
+    assert words == ["One", "two", "three", "four"], words
+    press(f"{CTRL}+z")
+    assert events(saved())[0]["lyrics"][0]["text"] == "Twin"
+
+    # Names beside the staves.
+    page.click('#properties [role=tab]:has-text("Page")')
+    field("Name").fill("Voice")
+    field("Name").press("Tab")
+    field("Show").select_option("first")
+    wait_for(page, "[...document.querySelectorAll('.page text')].some(text => text.textContent === 'Voice')")
+    for sample in ["small-waltz", "twinkle"]:
+        page.select_option("#sample", sample)
+        page.wait_for_timeout(400)
+        shot(sample)
+    assert not problems, problems
+
+
+def main():
+    parser = argparse.ArgumentParser()
+    parser.add_argument("--chrome")
+    parser.add_argument("--shots", type=Path)
+    options = parser.parse_args()
+    server = ThreadingHTTPServer(("127.0.0.1", 0), run.Handler)
+    threading.Thread(target=server.serve_forever, daemon=True).start()
+    url = f"http://127.0.0.1:{server.server_port}/"
+
+    with sync_playwright() as playwright:
+        launch = {"executable_path": options.chrome} if options.chrome else {"channel": "chrome"}
+        browser = playwright.chromium.launch(args=["--no-sandbox"], **launch)
+        context = browser.new_context(viewport={"width": 1400, "height": 950}, accept_downloads=True)
+        page = context.new_page()
+        problems = []
+        page.on("console", lambda m: m.type in ("error", "warning") and problems.append(m.text))
+        page.on("pageerror", lambda e: problems.append(str(e)))
+        dialogs = []
+        page.on("dialog", lambda d: (dialogs.append(d.message), d.accept()))
+
+        def shot(name):
+            if options.shots:
+                options.shots.mkdir(parents=True, exist_ok=True)
+                page.screenshot(path=options.shots / f"{name}.png")
+
+        def saved():
+            with page.expect_download() as info:
+                page.click("[data-command=save]")
+            return info.value.suggested_filename, json.loads(Path(info.value.path()).read_text("utf-8"))
+
+        def item(score, role):
+            return next(i for i in score["freeItems"] if i["role"] == role)
+
+        def centre(selector):
+            box = page.locator(selector).first.bounding_box()
+            return box["x"] + box["width"] / 2, box["y"] + box["height"] / 2
+
+        def drag(start, end, alt=False, steps=6):
+            page.mouse.move(*start)
+            page.mouse.down()
+            if alt:
+                page.keyboard.down("Alt")
+            page.mouse.move(*end, steps=steps)
+            page.mouse.up()
+            if alt:
+                page.keyboard.up("Alt")
+
+        def field(label):
+            return page.locator("#properties label.field", has=page.locator("span", has_text=label)).first.locator("input,select,textarea")
+
+        page.goto(url)
+        page.wait_for_selector(".page .paper, .page svg")
+        scale = 96 / 25.4
+
+        # Text presets, edited in place.
+        page.select_option("#add-text", "title")
+        page.keyboard.type("Prima Prova")
+        shot("editing")
+        page.keyboard.press(f"{CTRL}+Enter")
+        page.select_option("#add-text", "composer")
+        page.keyboard.type("V. Autore")
+        page.locator("#page-info").click()          # leaving the field also confirms
+        assert page.locator(".text-editor").count() == 0 and page.locator(".page [data-id]").count() > 2
+        page.select_option("#add-text", "subtitle")
+        page.keyboard.press("Escape")               # a cancelled new text leaves nothing
+        assert page.locator('[data-id="t3"]').count() == 0
+
+        # Drag, with snapping back to the centre, and without.
+        x, y = centre('[data-id="t1"]')
+        drag((x, y), (x + 60, y + 30))
+        name, score = saved()
+        assert name == "Prima Prova.mezzo", name
+        near(item(score, "title")["anchor"]["dx"], 60 / scale, 0.02, "drag dx")
+        near(item(score, "title")["anchor"]["dy"], 30 / scale, 0.02, "drag dy")
+        x, y = centre('[data-id="t1"]')
+        page.mouse.move(x, y); page.mouse.down(); page.mouse.move(x - 57, y, steps=5)
+        assert page.locator(".guide").count() == 1
+        shot("snapping")
+        page.mouse.up()
+        assert item(saved()[1], "title")["anchor"]["dx"] == 0
+        x, y = centre('[data-id="t1"]')
+        drag((x, y), (x + 8, y), alt=True)
+        dx = item(saved()[1], "title")["anchor"]["dx"]
+        near(dx, 8 / scale, 0.02, "drag without snapping")
+        # Escape gives up a drag.
+        page.mouse.move(*centre('[data-id="t1"]')); page.mouse.down(); page.mouse.move(700, 500, steps=4)
+        page.keyboard.press("Escape"); page.mouse.up()
+        assert item(saved()[1], "title")["anchor"]["dx"] == dx
+
+        # Arrows merge into one undo step.
+        for _ in range(4):
+            page.keyboard.press("ArrowRight")
+        page.keyboard.press("Shift+ArrowDown")
+        near(item(saved()[1], "title")["anchor"]["dx"], dx + 2, 1e-6, "nudge")
+        page.keyboard.press("ArrowLeft")
+        page.keyboard.press(f"{CTRL}+z")
+        page.keyboard.press(f"{CTRL}+z")
+        near(item(saved()[1], "title")["anchor"]["dx"], dx, 1e-6, "undo nudges")
+
+        # Properties: focus survives, wrong values are refused.
+        page.mouse.click(*centre('[data-id="t1"]'))
+        field("Size (pt)").fill("30")
+        page.keyboard.press("Tab")
+        assert page.evaluate("document.activeElement.type") == "checkbox"
+        field("Horizontal").select_option("margin-left")
+        field("Size (pt)").fill("9999")
+        page.keyboard.press("Tab")
+        assert "Not possible" in page.inner_text("#notice")
+        assert field("Size (pt)").input_value() == "30"
+
+        # Area selection, several texts, delete, undo.
+        paper = page.locator(".page").first.bounding_box()
+        drag((paper["x"] + 5, paper["y"] + 5), (paper["x"] + paper["width"] - 5, paper["y"] + 300))
+        assert page.inner_text("#selection") == "2 texts selected"
+        shot("multiple")
+        page.keyboard.press("Delete")
+        assert page.locator('.page [data-id^="t"]').count() == 0
+        page.click("#undo")
+        assert page.locator('.page [data-id^="t"]').count() == 2
+
+        # Free text where the user clicks, then moved to a second page.
+        page.locator("#pages").focus()
+        page.keyboard.press("Escape")
+        field("Pages").fill("2"); page.keyboard.press("Tab")
+        page.locator("#pages").focus()
+        page.keyboard.press("t")
+        page.mouse.click(paper["x"] + 200, paper["y"] + 700)
+        page.keyboard.type("Nota")
+        page.keyboard.press("Enter")
+        page.keyboard.type("a margine")
+        page.keyboard.press(f"{CTRL}+Enter")
+        page.select_option("#zoom", "0.5")
+        first, second = (page.locator(".page").nth(i).bounding_box() for i in (0, 1))
+        x, y = centre('[data-id="t3"]')
+        drag((x, y), (x + 40, second["y"] + 100), alt=True)
+        score = saved()[1]
+        moved = item(score, "free")
+        assert moved["page"] == 2 and moved["text"] == "Nota\na margine", moved
+        near(centre('[data-id="t3"]')[1], second["y"] + 100, 1, "drop on page 2")
+        page.click("#undo")
+        assert item(saved()[1], "free")["page"] == 1
+
+        # Zoom keeps the point under the pointer, once the page fills the window.
+        page.select_option("#zoom", "2")
+        page.locator('[data-id="t2"]').scroll_into_view_if_needed()
+        page.wait_for_timeout(50)
+        x, y = centre('[data-id="t2"]')
+        page.mouse.move(x, y)
+        page.keyboard.down("Control"); page.mouse.wheel(0, -40); page.keyboard.up("Control")
+        page.wait_for_timeout(100)
+        nx, ny = centre('[data-id="t2"]')
+        assert page.input_value("#zoom") not in ("2", "")
+        near(nx, x, 2, "zoom x"); near(ny, y, 2, "zoom y")
+        page.select_option("#zoom", "1")
+
+        # Layers: hiding, locking, adding.
+        page.locator('[data-layer="text"] button', has_text="Show").click()
+        assert page.locator('.page [data-id="t1"]').count() == 0
+        page.click("#undo")
+        page.locator('[data-layer="text"] button', has_text="Lock").click()
+        page.keyboard.press("Escape")
+        page.locator("#pages").evaluate("e => e.scrollTo(0, 0)")
+        page.mouse.click(*centre('[data-id="t1"]'))
+        assert page.inner_text("#selection") == "Nothing selected"
+        page.click("#undo")
+        page.click("text=Add layer")
+        page.locator('[data-layer="layer1"] [data-move="-1"]').click()
+        assert page.evaluate("document.activeElement.dataset.move") == "-1"
+        shot("layers")
+
+        # A4 to Letter keeps a centred title centred.
+        page.locator("#pages").focus()
+        page.keyboard.press("Escape")
+        page.mouse.click(*centre('[data-id="t1"]'))
+        field("Horizontal").select_option("center")
+        field("Right by").fill("0"); page.keyboard.press("Tab")
+        page.locator("#pages").focus(); page.keyboard.press("Escape")
+        field("Size").select_option("Letter")
+        paper = page.locator(".page").first.bounding_box()
+        near(centre('[data-id="t1"]')[0], paper["x"] + paper["width"] / 2, 1, "centred title")
+        field("Orientation").select_option("landscape")
+        near(page.locator(".page").first.bounding_box()["width"], 279.4 * scale, 1, "landscape width")
+        page.click("#undo"); page.click("#undo")
+
+        # Reopening a saved file gives the same page.
+        markup = "[...document.querySelectorAll('.page > svg:first-child')].map(s => s.outerHTML).join('')"
+        with page.expect_download() as info:
+            page.click("[data-command=save]")
+        target = Path(info.value.path()).with_name("Copia.mezzo")
+        info.value.save_as(target)
+        before = page.evaluate(markup)
+        page.click("[data-command=new]")
+        assert page.evaluate(markup) != before
+        page.set_input_files("#file", target)
+        wait_for(page, "document.querySelector('#file-name').textContent === 'Copia'")
+        assert page.evaluate(markup) == before
+        page.set_input_files("#file", {"name": "bad.mezzo", "mimeType": "application/json", "buffer": b"{"})
+        wait_for(page, "document.querySelector('#notice').textContent.includes('Cannot open')")
+        assert page.evaluate(markup) == before
+
+        # Changes that were not saved come back; a second tab does not interfere.
+        page.mouse.click(*centre('[data-id="t1"]'))
+        page.keyboard.press("Shift+ArrowDown")
+        changed = page.evaluate(markup)
+        other = context.new_page()
+        other.goto(url)
+        wait_for(other, "document.querySelector('#notice').textContent.includes('another tab')")
+        other.close()
+        page.reload()
+        wait_for(page, "document.querySelector('#notice').textContent.includes('Restored')")
+        assert page.evaluate(markup) == changed
+        assert "not saved" in page.inner_text("#file-name")
+
+        # PNG size and resolution.
+        page.click("[data-command=png]")
+        with page.expect_download() as info:
+            page.click("#png-dialog [value=export]")
+        data = Path(info.value.path()).read_bytes()
+        assert struct.unpack(">II", data[16:24]) == (2480, 3508), struct.unpack(">II", data[16:24])
+        assert data[37:41] == b"pHYs"
+        if options.shots:
+            (options.shots / "export.png").write_bytes(data)
+
+        # Printing: page count, paper size and a true 100 mm.
+        page.evaluate("dispatchEvent(new Event('beforeprint'))")
+        pdf = page.pdf(prefer_css_page_size=True)
+        page.evaluate("dispatchEvent(new Event('afterprint'))")
+        assert page.locator("#print-area svg").count() == 0
+        measured = Path(options.shots or "/tmp") / "check.pdf"
+        measured.write_bytes(pdf)
+        with pdfplumber.open(measured) as document:
+            assert len(document.pages) == 2, f"{len(document.pages)} printed pages"
+        page.select_option("#sample", "print-check")
+        wait_for(page, "document.querySelector('.page [data-id=t2]')?.textContent.includes('100 mm')")
+        assert dialogs, "opening over changes that are not saved must ask"
+        page.evaluate("dispatchEvent(new Event('beforeprint'))")
+        measured.write_bytes(page.pdf(prefer_css_page_size=True))
+        shot("print-check")
+        with pdfplumber.open(measured) as document:
+            assert len(document.pages) == 1
+            sheet = document.pages[0]
+            near(float(sheet.width) * MM, 210, 0.2, "paper width")
+            near(float(sheet.height) * MM, 297, 0.2, "paper height")
+            lines = [l for l in sheet.lines if l["x1"] - l["x0"] > 100]
+            near((lines[0]["x1"] - lines[0]["x0"]) * MM, 100, 0.05, "100 mm wide")
+            tops = [l["top"] for l in lines]
+            near((max(tops) - min(tops)) * MM, 100, 0.05, "100 mm high")
+            print(f"measured {(lines[0]['x1'] - lines[0]['x0']) * MM:.3f} x {(max(tops) - min(tops)) * MM:.3f} mm")
+        assert not problems, problems
+        page.close()
+        page = context.new_page()
+        check_notes(page, url, shot)
+        page.close()
+        page = context.new_page()
+        check_signs(page, url, shot)
+        browser.close()
+    server.shutdown()
+    print("browser check passed")
+
+
+if __name__ == "__main__":
+    main()

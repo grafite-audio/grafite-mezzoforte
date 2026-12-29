@@ -1,0 +1,354 @@
+# Mezzoforte design
+
+Mezzoforte is a web page that turns a JSON document into printed music. A
+layout engine computes a scene, a list of shapes in millimetres, and a renderer
+draws it. The page on screen is always a result, never the source.
+
+## Decisions
+
+| Topic | Choice | Reason | Rejected |
+| --- | --- | --- | --- |
+| Source of truth | JSON document | Undo, saving and tests do not depend on the page | The SVG as the document |
+| Layout engine | Our own, growing in small steps | Fine control over anchors and dragging | Verovio, which controls its own layout |
+| Screen output | SVG | Sharp at any zoom, elements can be selected | Canvas, where both must be rebuilt by hand |
+| Music symbols | SMuFL font converted to outlines | Same shape on screen, in PNG and in PDF | Font text, which depends on the browser |
+| Layers | Order, visibility, lock, export | They organise the page without deciding positions | Layers as the main structure |
+| Durations | Exact fractions | Tuplets add up without error | Decimals or ticks |
+| Undo | Immutable documents, kept before and after each step | No inverse code to get wrong; unchanged parts are shared | An inverse for each operation |
+
+## Scope
+
+The first useful version writes and prints scores by hand. MIDI comes last, but
+the document model already allows for it.
+
+Out of scope for now: quantisation, audio playback, collaboration, phones,
+early or graphic notation, tablature.
+
+## Architecture
+
+```mermaid
+flowchart LR
+  E[Editor<br>mouse, keys, panels] --> O
+  F[Font data<br>outlines, metrics] --> L
+  subgraph Core: no browser access
+    direction TB
+    O[Operations] --> D[Document] --> L[Layout] --> S[Scene]
+  end
+  S --> V[SVG<br>screen and print]
+  S --> C[Canvas<br>PNG]
+  S --> P[PDF<br>direct file, phase 4]
+  V -->|a click returns an element id| E
+```
+
+Data flows one way. Nothing edits the SVG to change the score. `web/model` and
+`web/layout` never use the DOM, and a test enforces it; that is why they run in
+Node and could later drive another front end.
+
+### Conventions shared with the GRAFITE panels
+
+- Plain JavaScript, HTML and CSS, with the same dark palette.
+- A Python server on `127.0.0.1` that checks `Host`. It only reads files.
+- A strict content security policy. `style-src 'self'` blocks `style`
+  attributes, so generated SVG uses presentation attributes only. Changing
+  `element.style` from a script is allowed.
+- The port is fixed (8770), because browser storage belongs to an origin that
+  includes the port.
+
+## Document
+
+[FILE-FORMAT.md](FILE-FORMAT.md) describes every field. The main ideas:
+
+- The file holds only what the user decided. Positions, automatic beams and
+  line breaks are computed.
+- Every list member has an id, unique in the document. Selection, anchors and
+  operations use ids, never positions in a list.
+- Written pitch is kept, not a MIDI number: C♯ and D♭ stay different.
+- A measure that is incomplete or too full is a musical state to show to the
+  user. It does not make the file invalid.
+
+### Operations and undo
+
+All changes use three operations: `insert`, `remove` and `set`. A user action is
+one transaction of one or more operations. `History.commit` applies it,
+validates the result and refuses it as a whole if the document would become
+invalid. Repeated nudges of one element merge into a single undo step.
+
+Validation runs on the whole document at every commit. It took about 15 ms for
+5,120 notes in a first measurement in Node. If that becomes a limit, validation
+can follow the changed paths.
+
+## Page
+
+Pages use millimetres, with the origin at the top left. Music uses staff
+spaces: with a 7 mm staff, one space is 1.75 mm. Changing `staffHeight` scales
+all music together.
+
+### System distribution
+
+Systems are placed at the minimum distance until no more fit, then spread so
+that the last one ends at the bottom margin. An A4 page with 15 mm margins and
+a 30 mm header leaves 237 mm for music:
+
+| Ensemble | System height | Minimum distance | Systems on page 1 |
+| --- | --- | --- | --- |
+| One staff | 7 mm | 11 mm | 13 |
+| Piano, staves 9 mm apart | 23 mm | 13 mm | 6 |
+
+A document without measures is manuscript paper: empty systems fill
+`blankPages` pages.
+
+### Layers
+
+| Layer, from the bottom | Contents | Can be reordered |
+| --- | --- | --- |
+| `background` | Images, watermarks | Yes |
+| `staves` | Staff lines, barlines, braces | No |
+| `music` | Clefs, notes, rests, beams, articulations, slurs | No |
+| `annotations` | Dynamics, hairpins, fingering, lyrics, chord symbols, tempo, measure numbers | No |
+| `text` | Title, authors, copyright, free text | Yes |
+| User layers | Free items | Yes |
+
+Selection marks and guides belong to the editor. They are not part of the scene
+and are never exported. Hiding a layer never moves anything, and each layer
+decides separately whether it is exported.
+
+### Anchors
+
+- **Free items** refer to a margin or to the centre between margins, plus an
+  offset in millimetres. They can appear on one page, on all, or on all but the
+  first. A centred title therefore stays centred when the page size changes.
+- **Musical items** will refer to a note, measure or staff. The engine computes
+  their position; dragging stores only an offset in staff spaces, and
+  "Reset position" removes it.
+
+Titles, subtitles, composers and lyricists anchored to the top margin reserve
+space: the first system starts below the lowest one. Other text overlaps
+without moving the music.
+
+## Scene
+
+| Primitive | Main fields |
+| --- | --- |
+| `line` | `x1 y1 x2 y2 width` |
+| `glyph` | SMuFL `name`, origin `x y`, `space` (size of a staff space) |
+| `polygon` | `points`; used for beams |
+| `path` | `d`, a list of move, line, curve and close commands; used for ties |
+| `text` | `content`, baseline `x y`, `size`, `align`, `bold`, `italic` |
+| `group` | `items`, `box` (the area that selects it) |
+
+Images will add `image`. Primitives carry the
+`id` of the document element they come from and a `role`, such as `clef`.
+Coordinates are rounded to 0.0001 mm, so scenes can be compared.
+
+Each page also has `slots`: where every measure of every staff is, with the
+position of its events and whether it is full. The editor uses them for clicks
+and for the insertion point; renderers ignore them. The scene returns warnings
+too, such as a system taller than the page, and the editor shows them.
+
+## Layout of music
+
+`web/layout/music` works in steps, in staff spaces. Only the last one uses
+millimetres.
+
+1. **Interpretation** (`interpret.js`): start of each event, visible
+   accidentals, stem directions, beam groups, whether each measure is full.
+2. **Cells** (`cells.js`): the events that start together on a staff, one for each
+   voice, are composed together. A cell places heads, accidentals and dots, and
+   knows how far it reaches to the left and right.
+3. **Springs** (`spacing.js`): events that start together, on all staves, share
+   a column. Between columns there is an ideal space, from the duration, and a
+   minimum, from the shapes.
+4. **Systems** (`systems.js`): measures fill one system at a time; the springs
+   then stretch to the right margin. A last system less than 70% full keeps its
+   natural width.
+5. **Drawing** (`shapes.js`): beams need the final positions, so they come here.
+6. **Signs** (`marks.js`): each kind goes outside the ones already there. A
+   skyline, the list of boxes drawn so far on the staff, tells how far.
+7. **Pages** (`../layout.js`): staves and systems move apart where ledger lines
+   need room. Every page but the last is spread to its full height.
+
+The spacing rule is the one that
+[LilyPond documents](https://lilypond.org/doc/v2.27/Documentation/notation/horizontal-spacing-overview):
+each doubling of a duration adds 1.2 staff spaces, and the base duration, an
+eighth note at most, gets 2.4. A quarter then gets 3.6, a half 4.8 and a whole
+note 6.0.
+
+A cell is the only place that knows about two voices. Spacing, systems and pages
+see just its size, and what comes later, such as slurs and dynamics, can rely on
+the final positions.
+
+### Engraving rules
+
+- **Stems** are 3.5 spaces long and reach the middle line from ledger lines. The
+  note farthest from the middle decides the direction; a tie goes down.
+- **Beams** join eighths over half a measure in 4/4 and over the whole measure in
+  3/4. Shorter notes are joined by beat, and compound metres in groups of
+  three. Beams are flat when an inner note is the closest to them.
+- **Accidentals** last to the end of the measure, on their own octave, for both
+  voices of the staff.
+- **Ties** bow away from the stem. In a chord the upper ones go up and the lower
+  ones down. A tie over a system break is drawn in two halves.
+- **A tied note** repeats no accidental, and later notes of its measure do not
+  inherit it.
+- **Tuplets** show a bracket unless a single beam joins all their notes.
+- **Two voices** point their stems, ties and tuplets outwards: the first up, the
+  second down. This happens only in measures where the second voice has
+  something to show.
+- **Voices that meet:** equal notes share one head. A second puts the lower voice
+  to the right, so that the stems meet. Crossed voices put the first one to the
+  right. Different values on the same pitch stand side by side.
+- **Rests of two voices** leave the middle and keep clear of the other voice. Two
+  equal rests become one.
+- **Articulations** go on the side of the heads, marcato and fermata above.
+  Staccato and tenuto stand in a space, never on a line. With two voices, all go
+  outwards.
+- **Slurs** go above, unless all their stems point up. The curve rises until it
+  clears what is under it, and its ends move only when it would become too round.
+- **From the notes outwards** come fingering, slurs, dynamics with hairpins and
+  words, lyrics below, chord symbols and tempo marks above. Dynamics go above the
+  staff when it has lyrics.
+- **Dynamics close to each other** share one line. A hairpin stops before the
+  dynamic it leads to.
+- **Lyrics** are centred under the notes and take part in the spacing, so
+  syllables never touch. Chord symbols do the same above the staff.
+- **A change to C major** cancels the old signature with naturals. Other changes
+  show only the new one.
+- **The last barline** is final unless the measure says otherwise.
+
+Phase 4 replaces the simple breaking with a choice made over the whole piece.
+
+## Fonts
+
+`tools/extract_fonts.py` runs once and its output is committed.
+
+- **Music:** outlines, bounding boxes and engraving defaults of 76 Bravura
+  symbols. SMuFL metadata also gives the
+  [points where stems and flags attach](https://www.w3.org/2021/03/smufl14/specification/glyphswithanchors.html).
+- **Text:** Libertinus Serif in four styles, limited to Latin characters,
+  punctuation and accidentals, with character widths. The widths ignore
+  kerning. They size selection boxes, while the renderer aligns text on its
+  anchor. In the samples the difference is below 0.2 mm.
+
+## Editor
+
+`web/editor/commands.js` and `geometry.js` hold everything that can be decided
+without a browser: what each command does to the document, hit tests, snapping.
+The rest of `web/editor` connects them to the page.
+
+- **Hit tests use the scene**, not the DOM. A click finds the topmost text whose
+  layer is visible and unlocked, even under a staff.
+- **A drag moves only a preview.** The document changes once, on release. Esc
+  gives up. Text shown on a single page can be dropped on another one.
+- **Text cannot be lost off the page.** At least 5 mm of it stays inside.
+- **Changing an anchor keeps the text in place**, so the offset is recomputed.
+- **Pages that did not change keep their elements**, which limits redrawing.
+- **Panels refresh in place**, so the keyboard focus survives each change.
+
+| Gesture | Effect |
+| --- | --- |
+| Click, Shift+click, rubber band | Select, add, select an area |
+| Drag | Move; snaps to margins and centre, Alt turns snapping off |
+| Arrows, Shift+arrows | Move by 0.5 mm or 5 mm; repeated moves are one undo step |
+| Double click, Enter | Edit in place; Ctrl/Cmd+Enter or a click elsewhere confirms, Esc cancels |
+| T, then a click | Place free text |
+| J, K | Next, previous text |
+| Delete | Delete |
+| Ctrl/Cmd+wheel, +, -, 0 | Zoom at the pointer, in, out, 100% |
+| Ctrl/Cmd+Z, Ctrl/Cmd+Shift+Z | Undo, redo |
+
+### Writing notes
+
+Note entry is a mode of its own, because single letters are commands outside it.
+An insertion point shows where the next event goes.
+
+- **A written measure is always full.** A new event replaces what was there for
+  its duration, and what is left over becomes rests. A staff without events in a
+  measure rests for the whole measure and stores nothing. A silent second voice
+  is not drawn at all.
+- **The second voice can start anywhere.** Where a voice rests, the insertion
+  point also stops at the beats of the other tracks.
+- **Deleting a rest hides it** where the staff has two voices. Writing there
+  brings it back.
+- **A note that does not fit continues in the next measure**, tied, split into
+  as many notes as it takes. Inside a tuplet it is refused with an explanation.
+- **Tied notes change pitch together**, because they sound as one.
+- **A tuplet is a unit.** Notes written inside join it. A longer note from
+  outside replaces all of it. When only rests are left, it dissolves.
+- **The first note fixes the value of the tuplets** that follow: triplets of
+  eighths can then hold a quarter and an eighth.
+- **The octave** is the one nearest to the previous note.
+- **A new note follows the key** and the accidentals before it in the measure.
+- **Deleting** leaves rests. In an overfull measure, what sticks out goes away.
+- **Only opened files and shorter time signatures** can give incomplete or
+  overfull measures. They are tinted on screen, never in print.
+
+| Key | While writing | With notes selected |
+| --- | --- | --- |
+| A–G, 0 | Write a note, a rest | – |
+| 1–7, . | Choose the next duration, dot | Change the duration |
+| Shift+A–G | Add a note above the last chord | The same for one selected chord |
+| T | Tie the last note to a new one | Tie to the next note, or untie |
+| U | Start or stop triplets | – |
+| ↑ ↓, with Shift | Move the last note by a step, an octave | Move the notes |
+| + − | Last note up or down a semitone | The same for the notes |
+| ← → | Move the insertion point | Select the previous or next event |
+| Alt+↑ ↓ | Change staff | – |
+| V | Change voice | – |
+| Backspace | Take back the last note | Turn the notes into rests |
+| Click, drag | Write at that height; with Shift, add to the chord | Select; drag to change the pitch |
+
+A click on the head of a chord selects that note alone; a click on its stem
+selects the chord.
+
+### Signs
+
+Two ideas cover all the signs. A **mark** (dynamic, words, chord symbol, tempo)
+stands at a moment of a staff, so it survives when the notes under it are written
+again. A **span** (slur, hairpin) joins two events and goes away with either of
+them. Articulations, lyrics and fingering are part of the note.
+
+The layout places every sign. A drag stores only the distance from that place,
+in staff spaces, so a moved sign still follows its music when the layout changes.
+
+Texts, notes and signs are never selected together, because their commands differ.
+A click touches a slur only near its curve: its box covers many notes.
+
+| Key, with notes selected | Effect |
+| --- | --- |
+| S | Slur from the first note to the last, or to the next one; again, remove it. While writing: start, then end |
+| Shift+S, N, V, O | Staccato, tenuto, accent, marcato |
+| <, > | Hairpin |
+| L, H | Lyrics, chord symbols, in a field that moves from note to note |
+
+### Speed
+
+In a first measurement in Node, 500 measures on 12 pages took about 50 to 100 ms
+to lay out, 10 to 15 ms to validate and 6 ms for the command itself. The target
+is less than 50 ms for ten pages. If longer pieces feel slow, the next step is
+to lay out only the systems that changed.
+
+### Recovery copy
+
+Changes that are not saved go to the browser storage shortly after each edit
+and come back at the next start. Only one tab at a time may use the copy, so two
+tabs never overwrite each other; the second one says so. Saving downloads a
+file: a web page cannot know whether the user kept it.
+
+## Export
+
+| Format | Method | Phase |
+| --- | --- | --- |
+| `.mezzo` | Downloaded file, plus a recovery copy in the browser | 1 |
+| PNG | Scene drawn on a canvas, 150 to 600 DPI, with the resolution recorded in the file; A4 at 300 DPI is 2480 × 3508 pixels | 1 |
+| PDF | Browser print, vector, page size set with `@page` | 1 |
+| PDF | File written directly from the scene | 4 |
+| SVG | One page per file | 4 |
+
+[`@page` support](https://caniuse.com/css-paged-media) is good in current
+browsers, but the paper size must be checked in each one. The sample
+`print-check.mezzo` holds a block of staves of 100 × 100 mm to measure in the
+PDF. In Chrome it measures 99.998 mm both ways.
+
+Printing fills a separate area with the export version of the pages, also when
+the user prints from the browser menu. Layers follow their "Print" switch, not
+their visibility on screen.

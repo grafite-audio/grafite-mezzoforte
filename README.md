@@ -1,0 +1,119 @@
+# Mezzoforte
+
+The GRAFITE music notation editor. It runs in the browser and is written in
+plain JavaScript, with no external libraries and no build step.
+
+**Status: phase 3 done.** Mezzoforte writes, edits and prints music with up to two
+voices on each staff: notes, chords, ties, tuplets, slurs, dynamics, articulations,
+fingering, lyrics, chord symbols and tempo marks, with titles, free text and
+layers. Copy and paste, repeats and MusicXML come next.
+
+## Run
+
+You need Python 3.9 or later and a recent browser.
+
+```sh
+python3 run.py
+```
+
+This serves the editor on <http://127.0.0.1:8770/> and opens it. Ctrl-C stops
+it. `--port` changes the port and `--no-open` leaves the browser closed.
+Opening `web/index.html` directly from disk does not work, because browsers do
+not load JavaScript modules that way.
+
+## Write a melody
+
+1. Press **N**, or the **Notes** button. Empty paper gets four measures; more
+   are added as you write.
+2. Choose a duration with the digits: **5** is a quarter, **4** an eighth,
+   **6** a half. **.** adds a dot.
+3. Type the notes with **A** to **G**, and rests with **0**. Or click on the staff.
+4. **↑** and **↓** move the last note, with Shift by an octave. **+** and **−**
+   raise or lower it by a semitone.
+5. **Shift** with a letter, or with a click, adds a note to the last chord.
+6. **T** ties the last note to a new one of the chosen duration. A note too long
+   for its measure continues in the next one by itself.
+7. **U** starts and stops triplets. The first note you write sets their value.
+   Other tuplets are in the side panel.
+8. **V** changes between the two voices of the staff. The insertion point of the
+   second voice is green, and stops at every beat of the first one.
+9. Press **N** or **Esc** to stop.
+
+The same keys change notes selected with a click. Click a measure beside its
+notes to change its time, key, clef or barline. The **Page** tab of the side panel
+holds the settings of the page at any time.
+
+## Add signs
+
+Select one or more notes, then use the **Signs** buttons of the side panel or
+these keys:
+
+- **S** draws a slur from the first selected note to the last. While writing, it
+  starts a slur at the last note and, pressed again, ends it there.
+- **Shift** with **S**, **N**, **V** or **O** adds staccato, tenuto, accent or marcato.
+- **<** and **>** draw a hairpin under the selected notes.
+- **L** writes lyrics: Space goes to the next note, **-** divides a word, **_** holds
+  a syllable, **↑** and **↓** change verse. You can also paste a whole text, with
+  hyphens between syllables.
+- **H** writes chord symbols. Type `Bb7` or `F#m`: the signs become ♭ and ♯.
+
+Every sign finds its own place. Click a slur, a hairpin or a mark to select it,
+then drag it or use the arrows; **Reset position** puts it back. Tempo marks are
+among the settings of a measure, instrument names in the **Page** tab.
+
+## Test
+
+You need Node 20 or later. There is nothing to install.
+
+```sh
+npm test
+```
+
+The layout tests compare whole pages with reference scenes in `tests/golden`.
+After an intended change to the layout, update them and review the diff:
+
+```sh
+UPDATE_GOLDEN=1 npm test
+```
+
+An optional check drives the editor in Chrome and measures the printed page. It
+needs Playwright and pdfplumber for Python:
+
+```sh
+python3 tests/browser/check.py
+```
+
+To check another browser by hand, open the sample **Print check**, choose
+**Print or PDF…** and measure the result: the block of staves must be exactly
+100 × 100 mm.
+
+## Layout of the repository
+
+| Path | Contents |
+| --- | --- |
+| `run.py` | Local web server, read-only |
+| `web/model/` | Document, validation, operations, undo |
+| `web/layout/` | From document to scene; no browser access |
+| `web/layout/music/` | Voices, beams, stems, spacing, systems, signs |
+| `web/render/` | From scene to SVG and PNG |
+| `web/editor/` | Commands, selection, panels, files |
+| `web/main.js` | Editor state and keyboard |
+| `web/data/`, `web/fonts/` | Generated font data and font files |
+| `web/samples/` | Sample documents |
+| `tools/extract_fonts.py` | Regenerates the font data |
+| `tools/compare_verovio.py` | Draws a score next to Verovio's version |
+| `tests/` | Node and Python tests, optional browser check |
+
+## Documentation
+
+- [Design](docs/DESIGN.md): architecture and the reasons behind it
+- [Implementation plan](docs/IMPLEMENTATION-PLAN.md): phases, exit criteria, status
+- [File format](docs/FILE-FORMAT.md): the `.mezzo` document
+- [Handover](docs/HANDOVER.md): state of the work and how to start again
+
+## Third-party material
+
+- Music symbols derive from Bravura, © Steinberg Media Technologies GmbH,
+  SIL Open Font License 1.1 (`web/fonts/OFL-Bravura.txt`).
+- Text uses a subset of Libertinus Serif, SIL Open Font License 1.1
+  (`web/fonts/OFL-Libertinus.txt`).

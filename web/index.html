@@ -1,0 +1,154 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Mezzoforte</title>
+  <link rel="icon" href="/grafite-logo.svg" type="image/svg+xml">
+  <link rel="stylesheet" href="/mezzoforte.css">
+  <script type="module" src="/main.js"></script>
+</head>
+<body>
+  <header class="topbar">
+    <div class="identity">
+      <img src="/grafite-logo.svg" alt="" width="44" height="44">
+      <h1>GRAFITE<span>Mezzoforte</span></h1>
+    </div>
+    <div class="group">
+      <button type="button" data-command="new">New</button>
+      <button type="button" data-command="open">Open…</button>
+      <button type="button" data-command="save">Save</button>
+      <input id="file" type="file" accept=".mezzo,.json" hidden>
+      <select id="sample" aria-label="Open a sample">
+        <option value="" hidden>Samples</option>
+        <option value="single-staff">Single staff</option>
+        <option value="piano">Piano, two pages</option>
+        <option value="ode-to-joy">Ode to Joy</option>
+        <option value="small-study">Small Study for piano</option>
+        <option value="small-waltz">Small Waltz for piano</option>
+        <option value="twinkle">Twinkle, a song with chords</option>
+        <option value="print-check">Print check</option>
+      </select>
+    </div>
+    <div class="group">
+      <button type="button" id="undo" data-command="undo">Undo</button>
+      <button type="button" id="redo" data-command="redo">Redo</button>
+    </div>
+    <div class="group">
+      <button type="button" id="notes" data-command="notes" aria-pressed="false" title="Write notes (N)">Notes</button>
+      <select id="add-text" aria-label="Add text">
+        <option value="" hidden>Add text</option>
+        <option value="title">Title</option>
+        <option value="subtitle">Subtitle</option>
+        <option value="composer">Composer</option>
+        <option value="lyricist">Lyricist</option>
+        <option value="copyright">Copyright</option>
+        <option value="free">Free text (T)</option>
+      </select>
+    </div>
+    <div class="group">
+      <select id="zoom" aria-label="Zoom">
+        <option value="fit">Fit width</option>
+        <option value="0.5">50%</option>
+        <option value="0.75">75%</option>
+        <option value="1" selected>100%</option>
+        <option value="1.5">150%</option>
+        <option value="2">200%</option>
+        <option value="4">400%</option>
+      </select>
+    </div>
+    <div class="group">
+      <button type="button" data-command="png">Export PNG…</button>
+      <button type="button" data-command="print">Print or PDF…</button>
+    </div>
+    <span id="file-name"></span>
+  </header>
+  <div class="workspace">
+    <main id="pages" aria-label="Score pages" tabindex="0"></main>
+    <aside aria-label="Properties and layers">
+      <div id="properties"></div>
+      <section id="layers"></section>
+      <details>
+        <summary>Writing notes</summary>
+        <dl>
+          <dt>N</dt><dd>Start or stop writing</dd>
+          <dt>A–G</dt><dd>Write a note at the insertion point</dd>
+          <dt>0</dt><dd>Write a rest</dd>
+          <dt>1–7</dt><dd>Duration, from 64th to whole; 5 is a quarter</dd>
+          <dt>.</dt><dd>Dotted</dd>
+          <dt>↑, ↓</dt><dd>Move the last note; with Shift, an octave</dd>
+          <dt>+, −</dt><dd>Raise or lower it by a semitone</dd>
+          <dt>Shift + A–G, Shift + click</dt><dd>Add a note to the chord</dd>
+          <dt>T</dt><dd>Tie the last note to a new one</dd>
+          <dt>U</dt><dd>Write triplets, or stop</dd>
+          <dt>←, →</dt><dd>Move the insertion point</dd>
+          <dt>Alt + ↑, ↓</dt><dd>Change staff</dd>
+          <dt>V</dt><dd>Change between voice 1 and voice 2</dd>
+          <dt>Backspace</dt><dd>Take back the last note</dd>
+          <dt>S</dt><dd>Start a slur at the last note; again, end it</dd>
+          <dt>Click</dt><dd>Write a note at that height</dd>
+          <dt>Outside writing</dt><dd>The same keys change selected notes; drag a note to change its pitch. Click a head of a chord to select that note alone</dd>
+        </dl>
+      </details>
+      <details>
+        <summary>Signs and words</summary>
+        <dl>
+          <dt>Shift + S, N, V, O</dt><dd>Staccato, tenuto, accent, marcato on the selected notes</dd>
+          <dt>S</dt><dd>Slur from the first selected note to the last, or from one note to the next; again, remove it</dd>
+          <dt>&lt;, &gt;</dt><dd>Hairpin under the selected notes</dd>
+          <dt>L</dt><dd>Lyrics: Space goes to the next note, - divides a word, _ holds a syllable, ↑ and ↓ change verse. Pasting a text with hyphens fills one note for each syllable</dd>
+          <dt>H</dt><dd>Chord symbols: Space goes to the next note</dd>
+          <dt>Click, drag, arrows</dt><dd>Select a sign and move it; Reset position puts it back</dd>
+          <dt>Double click, Enter</dt><dd>Edit the words of a sign</dd>
+          <dt>Delete</dt><dd>Delete the selected sign</dd>
+        </dl>
+      </details>
+      <details>
+        <summary>Page and texts</summary>
+        <dl>
+          <dt>Drag</dt><dd>Move; Alt turns snapping off</dd>
+          <dt>Shift + click</dt><dd>Add to the selection</dd>
+          <dt>Double click, Enter</dt><dd>Edit the text</dd>
+          <dt>Ctrl/Cmd + Enter</dt><dd>Finish editing; Esc cancels</dd>
+          <dt>Arrows</dt><dd>Move 0.5 mm, with Shift 5 mm</dd>
+          <dt>T</dt><dd>Place free text</dd>
+          <dt>J, K</dt><dd>Next, previous text</dd>
+          <dt>Delete</dt><dd>Delete the selection</dd>
+          <dt>+, −, 0</dt><dd>Zoom in, out, 100%</dd>
+          <dt>Ctrl/Cmd + wheel</dt><dd>Zoom at the pointer</dd>
+          <dt>Ctrl/Cmd + A, Z, Shift + Z</dt><dd>Select all, undo, redo</dd>
+          <dt>Ctrl/Cmd + O, S, P</dt><dd>Open, save, print</dd>
+        </dl>
+      </details>
+    </aside>
+  </div>
+  <footer class="statusbar">
+    <span id="page-info"></span>
+    <span id="notice" role="status"></span>
+    <span id="selection" aria-live="polite"></span>
+  </footer>
+  <dialog id="png-dialog" aria-labelledby="png-title">
+    <form method="dialog">
+      <h2 id="png-title">Export PNG</h2>
+      <label class="field"><span>Resolution</span>
+        <select id="png-dpi">
+          <option value="150">150 DPI</option>
+          <option value="300" selected>300 DPI</option>
+          <option value="600">600 DPI</option>
+        </select>
+      </label>
+      <label class="field"><span>Pages</span>
+        <select id="png-pages">
+          <option value="current">Current page</option>
+          <option value="all">All pages, one file each</option>
+        </select>
+      </label>
+      <div class="actions">
+        <button type="submit" value="cancel" formnovalidate>Cancel</button>
+        <button type="submit" value="export" class="primary" autofocus>Export</button>
+      </div>
+    </form>
+  </dialog>
+  <div id="print-area"></div>
+</body>
+</html>

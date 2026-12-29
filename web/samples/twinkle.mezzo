@@ -1,0 +1,1625 @@
+{
+  "format": "grafite.mezzoforte",
+  "version": 1,
+  "page": {
+    "width": 210,
+    "height": 297,
+    "margins": {
+      "top": 15,
+      "right": 15,
+      "bottom": 15,
+      "left": 15
+    },
+    "blankPages": 1
+  },
+  "style": {
+    "staffHeight": 7,
+    "staffDistance": 9,
+    "systemDistance": 11,
+    "headerGap": 8
+  },
+  "layers": [
+    {
+      "id": "background",
+      "visible": true,
+      "locked": false,
+      "export": true
+    },
+    {
+      "id": "staves",
+      "visible": true,
+      "locked": false,
+      "export": true
+    },
+    {
+      "id": "music",
+      "visible": true,
+      "locked": false,
+      "export": true
+    },
+    {
+      "id": "annotations",
+      "visible": true,
+      "locked": false,
+      "export": true
+    },
+    {
+      "id": "text",
+      "visible": true,
+      "locked": false,
+      "export": true
+    }
+  ],
+  "freeItems": [
+    {
+      "id": "t1",
+      "type": "text",
+      "role": "title",
+      "text": "Twinkle, Twinkle, Little Star",
+      "layer": "text",
+      "page": 1,
+      "anchor": {
+        "h": "center",
+        "v": "margin-top",
+        "dx": 0,
+        "dy": 0
+      },
+      "font": {
+        "size": 24,
+        "bold": true
+      }
+    },
+    {
+      "id": "t2",
+      "type": "text",
+      "role": "lyricist",
+      "text": "Words: Jane Taylor",
+      "layer": "text",
+      "page": 1,
+      "anchor": {
+        "h": "margin-left",
+        "v": "margin-top",
+        "dx": 0,
+        "dy": 18
+      },
+      "font": {
+        "size": 11
+      }
+    },
+    {
+      "id": "t3",
+      "type": "text",
+      "role": "composer",
+      "text": "French melody",
+      "layer": "text",
+      "page": 1,
+      "anchor": {
+        "h": "margin-right",
+        "v": "margin-top",
+        "dx": 0,
+        "dy": 18
+      },
+      "font": {
+        "size": 11
+      }
+    }
+  ],
+  "parts": [
+    {
+      "id": "p1",
+      "name": "",
+      "staves": [
+        {
+          "id": "s1",
+          "clef": "G2"
+        }
+      ]
+    }
+  ],
+  "measures": [
+    {
+      "id": "m1",
+      "time": [
+        4,
+        4
+      ],
+      "key": 0
+    },
+    {
+      "id": "m2"
+    },
+    {
+      "id": "m3"
+    },
+    {
+      "id": "m4"
+    },
+    {
+      "id": "m5"
+    },
+    {
+      "id": "m6"
+    },
+    {
+      "id": "m7"
+    },
+    {
+      "id": "m8"
+    },
+    {
+      "id": "m9"
+    },
+    {
+      "id": "m10"
+    },
+    {
+      "id": "m11"
+    },
+    {
+      "id": "m12",
+      "barline": "final"
+    }
+  ],
+  "voices": [
+    {
+      "id": "v1",
+      "measure": "m1",
+      "staff": "s1",
+      "voice": 1,
+      "events": [
+        {
+          "id": "e1",
+          "dur": [
+            1,
+            4
+          ],
+          "notes": [
+            {
+              "id": "n1",
+              "step": "C",
+              "alter": 0,
+              "octave": 4
+            }
+          ],
+          "lyrics": [
+            {
+              "verse": 1,
+              "text": "Twin",
+              "hyphen": true
+            },
+            {
+              "verse": 2,
+              "text": "When"
+            }
+          ]
+        },
+        {
+          "id": "e2",
+          "dur": [
+            1,
+            4
+          ],
+          "notes": [
+            {
+              "id": "n2",
+              "step": "C",
+              "alter": 0,
+              "octave": 4
+            }
+          ],
+          "lyrics": [
+            {
+              "verse": 1,
+              "text": "kle,"
+            },
+            {
+              "verse": 2,
+              "text": "the"
+            }
+          ]
+        },
+        {
+          "id": "e3",
+          "dur": [
+            1,
+            4
+          ],
+          "notes": [
+            {
+              "id": "n3",
+              "step": "G",
+              "alter": 0,
+              "octave": 4
+            }
+          ],
+          "lyrics": [
+            {
+              "verse": 1,
+              "text": "twin",
+              "hyphen": true
+            },
+            {
+              "verse": 2,
+              "text": "bla",
+              "hyphen": true
+            }
+          ]
+        },
+        {
+          "id": "e4",
+          "dur": [
+            1,
+            4
+          ],
+          "notes": [
+            {
+              "id": "n4",
+              "step": "G",
+              "alter": 0,
+              "octave": 4
+            }
+          ],
+          "lyrics": [
+            {
+              "verse": 1,
+              "text": "kle,"
+            },
+            {
+              "verse": 2,
+              "text": "zing"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "v2",
+      "measure": "m2",
+      "staff": "s1",
+      "voice": 1,
+      "events": [
+        {
+          "id": "e5",
+          "dur": [
+            1,
+            4
+          ],
+          "notes": [
+            {
+              "id": "n5",
+              "step": "A",
+              "alter": 0,
+              "octave": 4
+            }
+          ],
+          "lyrics": [
+            {
+              "verse": 1,
+              "text": "lit",
+              "hyphen": true
+            },
+            {
+              "verse": 2,
+              "text": "sun"
+            }
+          ]
+        },
+        {
+          "id": "e6",
+          "dur": [
+            1,
+            4
+          ],
+          "notes": [
+            {
+              "id": "n6",
+              "step": "A",
+              "alter": 0,
+              "octave": 4
+            }
+          ],
+          "lyrics": [
+            {
+              "verse": 1,
+              "text": "tle"
+            },
+            {
+              "verse": 2,
+              "text": "is"
+            }
+          ]
+        },
+        {
+          "id": "e7",
+          "dur": [
+            1,
+            2
+          ],
+          "notes": [
+            {
+              "id": "n7",
+              "step": "G",
+              "alter": 0,
+              "octave": 4
+            }
+          ],
+          "lyrics": [
+            {
+              "verse": 1,
+              "text": "star,"
+            },
+            {
+              "verse": 2,
+              "text": "gone,"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "v3",
+      "measure": "m3",
+      "staff": "s1",
+      "voice": 1,
+      "events": [
+        {
+          "id": "e8",
+          "dur": [
+            1,
+            4
+          ],
+          "notes": [
+            {
+              "id": "n8",
+              "step": "F",
+              "alter": 0,
+              "octave": 4
+            }
+          ],
+          "lyrics": [
+            {
+              "verse": 1,
+              "text": "How"
+            },
+            {
+              "verse": 2,
+              "text": "When"
+            }
+          ]
+        },
+        {
+          "id": "e9",
+          "dur": [
+            1,
+            4
+          ],
+          "notes": [
+            {
+              "id": "n9",
+              "step": "F",
+              "alter": 0,
+              "octave": 4
+            }
+          ],
+          "lyrics": [
+            {
+              "verse": 1,
+              "text": "I"
+            },
+            {
+              "verse": 2,
+              "text": "he"
+            }
+          ]
+        },
+        {
+          "id": "e10",
+          "dur": [
+            1,
+            4
+          ],
+          "notes": [
+            {
+              "id": "n10",
+              "step": "E",
+              "alter": 0,
+              "octave": 4
+            }
+          ],
+          "lyrics": [
+            {
+              "verse": 1,
+              "text": "won",
+              "hyphen": true
+            },
+            {
+              "verse": 2,
+              "text": "no",
+              "hyphen": true
+            }
+          ]
+        },
+        {
+          "id": "e11",
+          "dur": [
+            1,
+            4
+          ],
+          "notes": [
+            {
+              "id": "n11",
+              "step": "E",
+              "alter": 0,
+              "octave": 4
+            }
+          ],
+          "lyrics": [
+            {
+              "verse": 1,
+              "text": "der"
+            },
+            {
+              "verse": 2,
+              "text": "thing"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "v4",
+      "measure": "m4",
+      "staff": "s1",
+      "voice": 1,
+      "events": [
+        {
+          "id": "e12",
+          "dur": [
+            1,
+            4
+          ],
+          "notes": [
+            {
+              "id": "n12",
+              "step": "D",
+              "alter": 0,
+              "octave": 4
+            }
+          ],
+          "lyrics": [
+            {
+              "verse": 1,
+              "text": "what"
+            },
+            {
+              "verse": 2,
+              "text": "shines"
+            }
+          ]
+        },
+        {
+          "id": "e13",
+          "dur": [
+            1,
+            4
+          ],
+          "notes": [
+            {
+              "id": "n13",
+              "step": "D",
+              "alter": 0,
+              "octave": 4
+            }
+          ],
+          "lyrics": [
+            {
+              "verse": 1,
+              "text": "you"
+            },
+            {
+              "verse": 2,
+              "text": "up",
+              "hyphen": true
+            }
+          ]
+        },
+        {
+          "id": "e14",
+          "dur": [
+            1,
+            2
+          ],
+          "notes": [
+            {
+              "id": "n14",
+              "step": "C",
+              "alter": 0,
+              "octave": 4
+            }
+          ],
+          "lyrics": [
+            {
+              "verse": 1,
+              "text": "are!"
+            },
+            {
+              "verse": 2,
+              "text": "on,"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "v5",
+      "measure": "m5",
+      "staff": "s1",
+      "voice": 1,
+      "events": [
+        {
+          "id": "e15",
+          "dur": [
+            1,
+            4
+          ],
+          "notes": [
+            {
+              "id": "n15",
+              "step": "G",
+              "alter": 0,
+              "octave": 4
+            }
+          ],
+          "lyrics": [
+            {
+              "verse": 1,
+              "text": "Up"
+            },
+            {
+              "verse": 2,
+              "text": "Then"
+            }
+          ]
+        },
+        {
+          "id": "e16",
+          "dur": [
+            1,
+            4
+          ],
+          "notes": [
+            {
+              "id": "n16",
+              "step": "G",
+              "alter": 0,
+              "octave": 4
+            }
+          ],
+          "lyrics": [
+            {
+              "verse": 1,
+              "text": "a",
+              "hyphen": true
+            },
+            {
+              "verse": 2,
+              "text": "you"
+            }
+          ]
+        },
+        {
+          "id": "e17",
+          "dur": [
+            1,
+            4
+          ],
+          "notes": [
+            {
+              "id": "n17",
+              "step": "F",
+              "alter": 0,
+              "octave": 4
+            }
+          ],
+          "lyrics": [
+            {
+              "verse": 1,
+              "text": "bove"
+            },
+            {
+              "verse": 2,
+              "text": "show"
+            }
+          ]
+        },
+        {
+          "id": "e18",
+          "dur": [
+            1,
+            4
+          ],
+          "notes": [
+            {
+              "id": "n18",
+              "step": "F",
+              "alter": 0,
+              "octave": 4
+            }
+          ],
+          "lyrics": [
+            {
+              "verse": 1,
+              "text": "the"
+            },
+            {
+              "verse": 2,
+              "text": "your"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "v6",
+      "measure": "m6",
+      "staff": "s1",
+      "voice": 1,
+      "events": [
+        {
+          "id": "e19",
+          "dur": [
+            1,
+            4
+          ],
+          "notes": [
+            {
+              "id": "n19",
+              "step": "E",
+              "alter": 0,
+              "octave": 4
+            }
+          ],
+          "lyrics": [
+            {
+              "verse": 1,
+              "text": "world"
+            },
+            {
+              "verse": 2,
+              "text": "lit",
+              "hyphen": true
+            }
+          ]
+        },
+        {
+          "id": "e20",
+          "dur": [
+            1,
+            4
+          ],
+          "notes": [
+            {
+              "id": "n20",
+              "step": "E",
+              "alter": 0,
+              "octave": 4
+            }
+          ],
+          "lyrics": [
+            {
+              "verse": 1,
+              "text": "so"
+            },
+            {
+              "verse": 2,
+              "text": "tle"
+            }
+          ]
+        },
+        {
+          "id": "e21",
+          "dur": [
+            1,
+            2
+          ],
+          "notes": [
+            {
+              "id": "n21",
+              "step": "D",
+              "alter": 0,
+              "octave": 4
+            }
+          ],
+          "lyrics": [
+            {
+              "verse": 1,
+              "text": "high,"
+            },
+            {
+              "verse": 2,
+              "text": "light,"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "v7",
+      "measure": "m7",
+      "staff": "s1",
+      "voice": 1,
+      "events": [
+        {
+          "id": "e22",
+          "dur": [
+            1,
+            4
+          ],
+          "notes": [
+            {
+              "id": "n22",
+              "step": "G",
+              "alter": 0,
+              "octave": 4
+            }
+          ],
+          "lyrics": [
+            {
+              "verse": 1,
+              "text": "Like"
+            },
+            {
+              "verse": 2,
+              "text": "Twin",
+              "hyphen": true
+            }
+          ]
+        },
+        {
+          "id": "e23",
+          "dur": [
+            1,
+            4
+          ],
+          "notes": [
+            {
+              "id": "n23",
+              "step": "G",
+              "alter": 0,
+              "octave": 4
+            }
+          ],
+          "lyrics": [
+            {
+              "verse": 1,
+              "text": "a"
+            },
+            {
+              "verse": 2,
+              "text": "kle,"
+            }
+          ]
+        },
+        {
+          "id": "e24",
+          "dur": [
+            1,
+            4
+          ],
+          "notes": [
+            {
+              "id": "n24",
+              "step": "F",
+              "alter": 0,
+              "octave": 4
+            }
+          ],
+          "lyrics": [
+            {
+              "verse": 1,
+              "text": "dia",
+              "hyphen": true
+            },
+            {
+              "verse": 2,
+              "text": "twin",
+              "hyphen": true
+            }
+          ]
+        },
+        {
+          "id": "e25",
+          "dur": [
+            1,
+            4
+          ],
+          "notes": [
+            {
+              "id": "n25",
+              "step": "F",
+              "alter": 0,
+              "octave": 4
+            }
+          ],
+          "lyrics": [
+            {
+              "verse": 1,
+              "text": "mond"
+            },
+            {
+              "verse": 2,
+              "text": "kle,"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "v8",
+      "measure": "m8",
+      "staff": "s1",
+      "voice": 1,
+      "events": [
+        {
+          "id": "e26",
+          "dur": [
+            1,
+            4
+          ],
+          "notes": [
+            {
+              "id": "n26",
+              "step": "E",
+              "alter": 0,
+              "octave": 4
+            }
+          ],
+          "lyrics": [
+            {
+              "verse": 1,
+              "text": "in"
+            },
+            {
+              "verse": 2,
+              "text": "all"
+            }
+          ]
+        },
+        {
+          "id": "e27",
+          "dur": [
+            1,
+            4
+          ],
+          "notes": [
+            {
+              "id": "n27",
+              "step": "E",
+              "alter": 0,
+              "octave": 4
+            }
+          ],
+          "lyrics": [
+            {
+              "verse": 1,
+              "text": "the"
+            },
+            {
+              "verse": 2,
+              "text": "the"
+            }
+          ]
+        },
+        {
+          "id": "e28",
+          "dur": [
+            1,
+            2
+          ],
+          "notes": [
+            {
+              "id": "n28",
+              "step": "D",
+              "alter": 0,
+              "octave": 4
+            }
+          ],
+          "lyrics": [
+            {
+              "verse": 1,
+              "text": "sky,"
+            },
+            {
+              "verse": 2,
+              "text": "night,"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "v9",
+      "measure": "m9",
+      "staff": "s1",
+      "voice": 1,
+      "events": [
+        {
+          "id": "e29",
+          "dur": [
+            1,
+            4
+          ],
+          "notes": [
+            {
+              "id": "n29",
+              "step": "C",
+              "alter": 0,
+              "octave": 4
+            }
+          ],
+          "lyrics": [
+            {
+              "verse": 1,
+              "text": "Twin",
+              "hyphen": true
+            },
+            {
+              "verse": 2,
+              "text": "Twin",
+              "hyphen": true
+            }
+          ]
+        },
+        {
+          "id": "e30",
+          "dur": [
+            1,
+            4
+          ],
+          "notes": [
+            {
+              "id": "n30",
+              "step": "C",
+              "alter": 0,
+              "octave": 4
+            }
+          ],
+          "lyrics": [
+            {
+              "verse": 1,
+              "text": "kle,"
+            },
+            {
+              "verse": 2,
+              "text": "kle,"
+            }
+          ]
+        },
+        {
+          "id": "e31",
+          "dur": [
+            1,
+            4
+          ],
+          "notes": [
+            {
+              "id": "n31",
+              "step": "G",
+              "alter": 0,
+              "octave": 4
+            }
+          ],
+          "lyrics": [
+            {
+              "verse": 1,
+              "text": "twin",
+              "hyphen": true
+            },
+            {
+              "verse": 2,
+              "text": "twin",
+              "hyphen": true
+            }
+          ]
+        },
+        {
+          "id": "e32",
+          "dur": [
+            1,
+            4
+          ],
+          "notes": [
+            {
+              "id": "n32",
+              "step": "G",
+              "alter": 0,
+              "octave": 4
+            }
+          ],
+          "lyrics": [
+            {
+              "verse": 1,
+              "text": "kle,"
+            },
+            {
+              "verse": 2,
+              "text": "kle,"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "v10",
+      "measure": "m10",
+      "staff": "s1",
+      "voice": 1,
+      "events": [
+        {
+          "id": "e33",
+          "dur": [
+            1,
+            4
+          ],
+          "notes": [
+            {
+              "id": "n33",
+              "step": "A",
+              "alter": 0,
+              "octave": 4
+            }
+          ],
+          "lyrics": [
+            {
+              "verse": 1,
+              "text": "lit",
+              "hyphen": true
+            },
+            {
+              "verse": 2,
+              "text": "lit",
+              "hyphen": true
+            }
+          ]
+        },
+        {
+          "id": "e34",
+          "dur": [
+            1,
+            4
+          ],
+          "notes": [
+            {
+              "id": "n34",
+              "step": "A",
+              "alter": 0,
+              "octave": 4
+            }
+          ],
+          "lyrics": [
+            {
+              "verse": 1,
+              "text": "tle"
+            },
+            {
+              "verse": 2,
+              "text": "tle"
+            }
+          ]
+        },
+        {
+          "id": "e35",
+          "dur": [
+            1,
+            2
+          ],
+          "notes": [
+            {
+              "id": "n35",
+              "step": "G",
+              "alter": 0,
+              "octave": 4
+            }
+          ],
+          "lyrics": [
+            {
+              "verse": 1,
+              "text": "star,"
+            },
+            {
+              "verse": 2,
+              "text": "star,"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "v11",
+      "measure": "m11",
+      "staff": "s1",
+      "voice": 1,
+      "events": [
+        {
+          "id": "e36",
+          "dur": [
+            1,
+            4
+          ],
+          "notes": [
+            {
+              "id": "n36",
+              "step": "F",
+              "alter": 0,
+              "octave": 4
+            }
+          ],
+          "lyrics": [
+            {
+              "verse": 1,
+              "text": "How"
+            },
+            {
+              "verse": 2,
+              "text": "How"
+            }
+          ]
+        },
+        {
+          "id": "e37",
+          "dur": [
+            1,
+            4
+          ],
+          "notes": [
+            {
+              "id": "n37",
+              "step": "F",
+              "alter": 0,
+              "octave": 4
+            }
+          ],
+          "lyrics": [
+            {
+              "verse": 1,
+              "text": "I"
+            },
+            {
+              "verse": 2,
+              "text": "I"
+            }
+          ]
+        },
+        {
+          "id": "e38",
+          "dur": [
+            1,
+            4
+          ],
+          "notes": [
+            {
+              "id": "n38",
+              "step": "E",
+              "alter": 0,
+              "octave": 4
+            }
+          ],
+          "lyrics": [
+            {
+              "verse": 1,
+              "text": "won",
+              "hyphen": true
+            },
+            {
+              "verse": 2,
+              "text": "won",
+              "hyphen": true
+            }
+          ]
+        },
+        {
+          "id": "e39",
+          "dur": [
+            1,
+            4
+          ],
+          "notes": [
+            {
+              "id": "n39",
+              "step": "E",
+              "alter": 0,
+              "octave": 4
+            }
+          ],
+          "lyrics": [
+            {
+              "verse": 1,
+              "text": "der"
+            },
+            {
+              "verse": 2,
+              "text": "der"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "v12",
+      "measure": "m12",
+      "staff": "s1",
+      "voice": 1,
+      "events": [
+        {
+          "id": "e40",
+          "dur": [
+            1,
+            4
+          ],
+          "notes": [
+            {
+              "id": "n40",
+              "step": "D",
+              "alter": 0,
+              "octave": 4
+            }
+          ],
+          "lyrics": [
+            {
+              "verse": 1,
+              "text": "what"
+            },
+            {
+              "verse": 2,
+              "text": "what"
+            }
+          ]
+        },
+        {
+          "id": "e41",
+          "dur": [
+            1,
+            4
+          ],
+          "notes": [
+            {
+              "id": "n41",
+              "step": "D",
+              "alter": 0,
+              "octave": 4
+            }
+          ],
+          "lyrics": [
+            {
+              "verse": 1,
+              "text": "you"
+            },
+            {
+              "verse": 2,
+              "text": "you"
+            }
+          ]
+        },
+        {
+          "id": "e42",
+          "dur": [
+            1,
+            2
+          ],
+          "notes": [
+            {
+              "id": "n42",
+              "step": "C",
+              "alter": 0,
+              "octave": 4
+            }
+          ],
+          "lyrics": [
+            {
+              "verse": 1,
+              "text": "are!"
+            },
+            {
+              "verse": 2,
+              "text": "are!"
+            }
+          ]
+        }
+      ]
+    }
+  ],
+  "spans": [],
+  "marks": [
+    {
+      "id": "k1",
+      "type": "tempo",
+      "measure": "m1",
+      "staff": "s1",
+      "onset": [
+        0,
+        1
+      ],
+      "text": "Gently",
+      "beat": [
+        1,
+        4
+      ],
+      "bpm": 92
+    },
+    {
+      "id": "k2",
+      "type": "dynamic",
+      "measure": "m1",
+      "staff": "s1",
+      "onset": [
+        0,
+        1
+      ],
+      "text": "p"
+    },
+    {
+      "id": "k3",
+      "type": "dynamic",
+      "measure": "m5",
+      "staff": "s1",
+      "onset": [
+        0,
+        1
+      ],
+      "text": "mf"
+    },
+    {
+      "id": "k4",
+      "type": "dynamic",
+      "measure": "m9",
+      "staff": "s1",
+      "onset": [
+        0,
+        1
+      ],
+      "text": "p"
+    },
+    {
+      "id": "k5",
+      "type": "chord",
+      "measure": "m1",
+      "staff": "s1",
+      "onset": [
+        0,
+        1
+      ],
+      "text": "C"
+    },
+    {
+      "id": "k6",
+      "type": "chord",
+      "measure": "m2",
+      "staff": "s1",
+      "onset": [
+        0,
+        1
+      ],
+      "text": "F"
+    },
+    {
+      "id": "k7",
+      "type": "chord",
+      "measure": "m2",
+      "staff": "s1",
+      "onset": [
+        1,
+        2
+      ],
+      "text": "C"
+    },
+    {
+      "id": "k8",
+      "type": "chord",
+      "measure": "m3",
+      "staff": "s1",
+      "onset": [
+        0,
+        1
+      ],
+      "text": "Dm7"
+    },
+    {
+      "id": "k9",
+      "type": "chord",
+      "measure": "m3",
+      "staff": "s1",
+      "onset": [
+        1,
+        2
+      ],
+      "text": "C/E"
+    },
+    {
+      "id": "k10",
+      "type": "chord",
+      "measure": "m4",
+      "staff": "s1",
+      "onset": [
+        0,
+        1
+      ],
+      "text": "G7"
+    },
+    {
+      "id": "k11",
+      "type": "chord",
+      "measure": "m4",
+      "staff": "s1",
+      "onset": [
+        1,
+        2
+      ],
+      "text": "C"
+    },
+    {
+      "id": "k12",
+      "type": "chord",
+      "measure": "m5",
+      "staff": "s1",
+      "onset": [
+        0,
+        1
+      ],
+      "text": "C"
+    },
+    {
+      "id": "k13",
+      "type": "chord",
+      "measure": "m5",
+      "staff": "s1",
+      "onset": [
+        1,
+        2
+      ],
+      "text": "F"
+    },
+    {
+      "id": "k14",
+      "type": "chord",
+      "measure": "m6",
+      "staff": "s1",
+      "onset": [
+        0,
+        1
+      ],
+      "text": "C"
+    },
+    {
+      "id": "k15",
+      "type": "chord",
+      "measure": "m6",
+      "staff": "s1",
+      "onset": [
+        1,
+        2
+      ],
+      "text": "G"
+    },
+    {
+      "id": "k16",
+      "type": "chord",
+      "measure": "m7",
+      "staff": "s1",
+      "onset": [
+        0,
+        1
+      ],
+      "text": "C"
+    },
+    {
+      "id": "k17",
+      "type": "chord",
+      "measure": "m7",
+      "staff": "s1",
+      "onset": [
+        1,
+        2
+      ],
+      "text": "F"
+    },
+    {
+      "id": "k18",
+      "type": "chord",
+      "measure": "m8",
+      "staff": "s1",
+      "onset": [
+        0,
+        1
+      ],
+      "text": "C"
+    },
+    {
+      "id": "k19",
+      "type": "chord",
+      "measure": "m8",
+      "staff": "s1",
+      "onset": [
+        1,
+        2
+      ],
+      "text": "G"
+    },
+    {
+      "id": "k20",
+      "type": "chord",
+      "measure": "m9",
+      "staff": "s1",
+      "onset": [
+        0,
+        1
+      ],
+      "text": "C"
+    },
+    {
+      "id": "k21",
+      "type": "chord",
+      "measure": "m10",
+      "staff": "s1",
+      "onset": [
+        0,
+        1
+      ],
+      "text": "F"
+    },
+    {
+      "id": "k22",
+      "type": "chord",
+      "measure": "m10",
+      "staff": "s1",
+      "onset": [
+        1,
+        2
+      ],
+      "text": "C"
+    },
+    {
+      "id": "k23",
+      "type": "chord",
+      "measure": "m11",
+      "staff": "s1",
+      "onset": [
+        0,
+        1
+      ],
+      "text": "Dm7"
+    },
+    {
+      "id": "k24",
+      "type": "chord",
+      "measure": "m11",
+      "staff": "s1",
+      "onset": [
+        1,
+        2
+      ],
+      "text": "C/E"
+    },
+    {
+      "id": "k25",
+      "type": "chord",
+      "measure": "m12",
+      "staff": "s1",
+      "onset": [
+        0,
+        1
+      ],
+      "text": "G7"
+    },
+    {
+      "id": "k26",
+      "type": "chord",
+      "measure": "m12",
+      "staff": "s1",
+      "onset": [
+        1,
+        2
+      ],
+      "text": "C"
+    }
+  ]
+}

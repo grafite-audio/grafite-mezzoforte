@@ -1,0 +1,1567 @@
+{
+  "format": "grafite.mezzoforte",
+  "version": 1,
+  "page": {
+    "width": 210,
+    "height": 297,
+    "margins": {
+      "top": 15,
+      "right": 15,
+      "bottom": 15,
+      "left": 15
+    },
+    "blankPages": 1
+  },
+  "style": {
+    "staffHeight": 7,
+    "staffDistance": 9,
+    "systemDistance": 13,
+    "headerGap": 8
+  },
+  "layers": [
+    {
+      "id": "background",
+      "visible": true,
+      "locked": false,
+      "export": true
+    },
+    {
+      "id": "staves",
+      "visible": true,
+      "locked": false,
+      "export": true
+    },
+    {
+      "id": "music",
+      "visible": true,
+      "locked": false,
+      "export": true
+    },
+    {
+      "id": "annotations",
+      "visible": true,
+      "locked": false,
+      "export": true
+    },
+    {
+      "id": "text",
+      "visible": true,
+      "locked": false,
+      "export": true
+    }
+  ],
+  "freeItems": [
+    {
+      "id": "t1",
+      "type": "text",
+      "role": "title",
+      "text": "Small Study",
+      "layer": "text",
+      "page": 1,
+      "anchor": {
+        "h": "center",
+        "v": "margin-top",
+        "dx": 0,
+        "dy": 0
+      },
+      "font": {
+        "size": 24,
+        "bold": true
+      }
+    },
+    {
+      "id": "t2",
+      "type": "text",
+      "role": "subtitle",
+      "text": "two voices, chords, ties and a triplet",
+      "layer": "text",
+      "page": 1,
+      "anchor": {
+        "h": "center",
+        "v": "margin-top",
+        "dx": 0,
+        "dy": 11
+      },
+      "font": {
+        "size": 13,
+        "italic": true
+      }
+    }
+  ],
+  "parts": [
+    {
+      "id": "p1",
+      "name": "Piano",
+      "staves": [
+        {
+          "id": "s1",
+          "clef": "G2"
+        },
+        {
+          "id": "s2",
+          "clef": "F4"
+        }
+      ]
+    }
+  ],
+  "measures": [
+    {
+      "id": "m1",
+      "time": [
+        4,
+        4
+      ],
+      "key": 2
+    },
+    {
+      "id": "m2"
+    },
+    {
+      "id": "m3"
+    },
+    {
+      "id": "m4"
+    },
+    {
+      "id": "m5"
+    },
+    {
+      "id": "m6"
+    },
+    {
+      "id": "m7"
+    },
+    {
+      "id": "m8"
+    }
+  ],
+  "voices": [
+    {
+      "id": "v1",
+      "measure": "m1",
+      "staff": "s1",
+      "voice": 1,
+      "events": [
+        {
+          "id": "e1",
+          "dur": [
+            3,
+            8
+          ],
+          "notes": [
+            {
+              "id": "n1",
+              "step": "D",
+              "alter": 0,
+              "octave": 5
+            }
+          ]
+        },
+        {
+          "id": "e2",
+          "dur": [
+            1,
+            8
+          ],
+          "notes": [
+            {
+              "id": "n2",
+              "step": "E",
+              "alter": 0,
+              "octave": 5
+            }
+          ]
+        },
+        {
+          "id": "e3",
+          "dur": [
+            1,
+            4
+          ],
+          "notes": [
+            {
+              "id": "n3",
+              "step": "F",
+              "alter": 1,
+              "octave": 5
+            }
+          ]
+        },
+        {
+          "id": "e4",
+          "dur": [
+            1,
+            4
+          ],
+          "notes": [
+            {
+              "id": "n4",
+              "step": "A",
+              "alter": 0,
+              "octave": 5
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "v2",
+      "measure": "m2",
+      "staff": "s1",
+      "voice": 1,
+      "events": [
+        {
+          "id": "e5",
+          "dur": [
+            1,
+            2
+          ],
+          "notes": [
+            {
+              "id": "n5",
+              "step": "G",
+              "alter": 0,
+              "octave": 5
+            }
+          ]
+        },
+        {
+          "id": "e6",
+          "dur": [
+            1,
+            4
+          ],
+          "notes": [
+            {
+              "id": "n6",
+              "step": "F",
+              "alter": 1,
+              "octave": 5
+            }
+          ]
+        },
+        {
+          "id": "e7",
+          "dur": [
+            1,
+            4
+          ],
+          "notes": [
+            {
+              "id": "n7",
+              "step": "E",
+              "alter": 0,
+              "octave": 5
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "v3",
+      "measure": "m3",
+      "staff": "s1",
+      "voice": 1,
+      "events": [
+        {
+          "id": "e8",
+          "dur": [
+            1,
+            4
+          ],
+          "notes": [
+            {
+              "id": "n8",
+              "step": "D",
+              "alter": 0,
+              "octave": 5
+            }
+          ]
+        },
+        {
+          "id": "e9",
+          "dur": [
+            1,
+            8
+          ],
+          "notes": [
+            {
+              "id": "n9",
+              "step": "B",
+              "alter": 0,
+              "octave": 4
+            }
+          ]
+        },
+        {
+          "id": "e10",
+          "dur": [
+            1,
+            8
+          ],
+          "notes": [
+            {
+              "id": "n10",
+              "step": "C",
+              "alter": 1,
+              "octave": 5
+            }
+          ]
+        },
+        {
+          "id": "e11",
+          "dur": [
+            1,
+            4
+          ],
+          "notes": [
+            {
+              "id": "n11",
+              "step": "D",
+              "alter": 0,
+              "octave": 5
+            }
+          ]
+        },
+        {
+          "id": "e12",
+          "dur": [
+            1,
+            4
+          ],
+          "notes": [
+            {
+              "id": "n12",
+              "step": "E",
+              "alter": 0,
+              "octave": 5
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "v4",
+      "measure": "m4",
+      "staff": "s1",
+      "voice": 1,
+      "events": [
+        {
+          "id": "e13",
+          "dur": [
+            1,
+            4
+          ],
+          "notes": [
+            {
+              "id": "n13",
+              "step": "E",
+              "alter": 0,
+              "octave": 5
+            }
+          ]
+        },
+        {
+          "id": "e14",
+          "dur": [
+            1,
+            8
+          ],
+          "notes": [
+            {
+              "id": "n14",
+              "step": "D",
+              "alter": 0,
+              "octave": 5
+            }
+          ]
+        },
+        {
+          "id": "e15",
+          "dur": [
+            1,
+            8
+          ],
+          "notes": [
+            {
+              "id": "n15",
+              "step": "C",
+              "alter": 1,
+              "octave": 5
+            }
+          ]
+        },
+        {
+          "id": "e16",
+          "dur": [
+            1,
+            2
+          ],
+          "notes": [
+            {
+              "id": "n16",
+              "step": "D",
+              "alter": 0,
+              "octave": 5
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "v5",
+      "measure": "m5",
+      "staff": "s1",
+      "voice": 1,
+      "events": [
+        {
+          "id": "e17",
+          "dur": [
+            3,
+            8
+          ],
+          "notes": [
+            {
+              "id": "n17",
+              "step": "F",
+              "alter": 1,
+              "octave": 5
+            }
+          ]
+        },
+        {
+          "id": "e18",
+          "dur": [
+            1,
+            8
+          ],
+          "notes": [
+            {
+              "id": "n18",
+              "step": "G",
+              "alter": 0,
+              "octave": 5
+            }
+          ]
+        },
+        {
+          "id": "e19",
+          "dur": [
+            1,
+            4
+          ],
+          "notes": [
+            {
+              "id": "n19",
+              "step": "A",
+              "alter": 0,
+              "octave": 5
+            }
+          ]
+        },
+        {
+          "id": "e20",
+          "dur": [
+            1,
+            4
+          ],
+          "notes": [
+            {
+              "id": "n20",
+              "step": "F",
+              "alter": 1,
+              "octave": 5
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "v6",
+      "measure": "m6",
+      "staff": "s1",
+      "voice": 1,
+      "events": [
+        {
+          "id": "e21",
+          "dur": [
+            1,
+            8
+          ],
+          "tuplet": "u1",
+          "count": 3,
+          "ratio": [
+            2,
+            3
+          ],
+          "notes": [
+            {
+              "id": "n21",
+              "step": "G",
+              "alter": 0,
+              "octave": 5
+            }
+          ]
+        },
+        {
+          "id": "e22",
+          "dur": [
+            1,
+            8
+          ],
+          "tuplet": "u1",
+          "count": 3,
+          "ratio": [
+            2,
+            3
+          ],
+          "notes": [
+            {
+              "id": "n22",
+              "step": "A",
+              "alter": 0,
+              "octave": 5
+            }
+          ]
+        },
+        {
+          "id": "e23",
+          "dur": [
+            1,
+            8
+          ],
+          "tuplet": "u1",
+          "count": 3,
+          "ratio": [
+            2,
+            3
+          ],
+          "notes": [
+            {
+              "id": "n23",
+              "step": "G",
+              "alter": 0,
+              "octave": 5
+            }
+          ]
+        },
+        {
+          "id": "e24",
+          "dur": [
+            1,
+            4
+          ],
+          "notes": [
+            {
+              "id": "n24",
+              "step": "F",
+              "alter": 1,
+              "octave": 5
+            }
+          ]
+        },
+        {
+          "id": "e25",
+          "dur": [
+            1,
+            2
+          ],
+          "notes": [
+            {
+              "id": "n25",
+              "step": "E",
+              "alter": 0,
+              "octave": 5
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "v7",
+      "measure": "m7",
+      "staff": "s1",
+      "voice": 1,
+      "events": [
+        {
+          "id": "e26",
+          "dur": [
+            1,
+            4
+          ],
+          "notes": [
+            {
+              "id": "n26",
+              "step": "D",
+              "alter": 0,
+              "octave": 5
+            }
+          ]
+        },
+        {
+          "id": "e27",
+          "dur": [
+            1,
+            4
+          ],
+          "notes": [
+            {
+              "id": "n27",
+              "step": "E",
+              "alter": 0,
+              "octave": 5
+            }
+          ]
+        },
+        {
+          "id": "e28",
+          "dur": [
+            1,
+            8
+          ],
+          "notes": [
+            {
+              "id": "n28",
+              "step": "F",
+              "alter": 1,
+              "octave": 5
+            }
+          ]
+        },
+        {
+          "id": "e29",
+          "dur": [
+            1,
+            8
+          ],
+          "notes": [
+            {
+              "id": "n29",
+              "step": "E",
+              "alter": 0,
+              "octave": 5
+            }
+          ]
+        },
+        {
+          "id": "e30",
+          "dur": [
+            1,
+            8
+          ],
+          "notes": [
+            {
+              "id": "n30",
+              "step": "D",
+              "alter": 0,
+              "octave": 5
+            }
+          ]
+        },
+        {
+          "id": "e31",
+          "dur": [
+            1,
+            8
+          ],
+          "notes": [
+            {
+              "id": "n31",
+              "step": "C",
+              "alter": 1,
+              "octave": 5
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "v8",
+      "measure": "m8",
+      "staff": "s1",
+      "voice": 1,
+      "events": [
+        {
+          "id": "e32",
+          "dur": [
+            1,
+            1
+          ],
+          "notes": [
+            {
+              "id": "n32",
+              "step": "D",
+              "alter": 0,
+              "octave": 5
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "vb1",
+      "measure": "m1",
+      "staff": "s1",
+      "voice": 2,
+      "events": [
+        {
+          "id": "eb1",
+          "dur": [
+            1,
+            2
+          ],
+          "notes": [
+            {
+              "id": "nb1",
+              "step": "A",
+              "alter": 0,
+              "octave": 4
+            }
+          ]
+        },
+        {
+          "id": "eb2",
+          "dur": [
+            1,
+            2
+          ],
+          "notes": [
+            {
+              "id": "nb2",
+              "step": "D",
+              "alter": 0,
+              "octave": 5
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "vb2",
+      "measure": "m2",
+      "staff": "s1",
+      "voice": 2,
+      "events": [
+        {
+          "id": "eb3",
+          "dur": [
+            1,
+            4
+          ],
+          "notes": [
+            {
+              "id": "nb3",
+              "step": "B",
+              "alter": 0,
+              "octave": 4
+            }
+          ]
+        },
+        {
+          "id": "eb4",
+          "dur": [
+            1,
+            4
+          ],
+          "notes": [
+            {
+              "id": "nb4",
+              "step": "C",
+              "alter": 1,
+              "octave": 5
+            }
+          ]
+        },
+        {
+          "id": "eb5",
+          "dur": [
+            1,
+            4
+          ],
+          "notes": [
+            {
+              "id": "nb5",
+              "step": "D",
+              "alter": 0,
+              "octave": 5
+            }
+          ]
+        },
+        {
+          "id": "eb6",
+          "dur": [
+            1,
+            4
+          ],
+          "notes": [
+            {
+              "id": "nb6",
+              "step": "A",
+              "alter": 0,
+              "octave": 4
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "vb3",
+      "measure": "m3",
+      "staff": "s1",
+      "voice": 2,
+      "events": [
+        {
+          "id": "eb7",
+          "dur": [
+            1,
+            4
+          ],
+          "notes": [
+            {
+              "id": "nb7",
+              "step": "B",
+              "alter": 0,
+              "octave": 4
+            }
+          ]
+        },
+        {
+          "id": "eb8",
+          "dur": [
+            1,
+            4
+          ],
+          "notes": [
+            {
+              "id": "nb8",
+              "step": "G",
+              "alter": 0,
+              "octave": 4
+            }
+          ]
+        },
+        {
+          "id": "eb9",
+          "dur": [
+            1,
+            2
+          ],
+          "notes": [
+            {
+              "id": "nb9",
+              "step": "A",
+              "alter": 0,
+              "octave": 4
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "vb4",
+      "measure": "m4",
+      "staff": "s1",
+      "voice": 2,
+      "events": [
+        {
+          "id": "eb10",
+          "dur": [
+            1,
+            2
+          ],
+          "notes": [
+            {
+              "id": "nb10",
+              "step": "G",
+              "alter": 0,
+              "octave": 4
+            }
+          ]
+        },
+        {
+          "id": "eb11",
+          "dur": [
+            1,
+            2
+          ],
+          "notes": [
+            {
+              "id": "nb11",
+              "step": "F",
+              "alter": 1,
+              "octave": 4
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "vb5",
+      "measure": "m5",
+      "staff": "s1",
+      "voice": 2,
+      "events": [
+        {
+          "id": "eb12",
+          "dur": [
+            1,
+            4
+          ],
+          "notes": [
+            {
+              "id": "nb12",
+              "step": "A",
+              "alter": 0,
+              "octave": 4
+            }
+          ]
+        },
+        {
+          "id": "eb13",
+          "dur": [
+            1,
+            4
+          ],
+          "notes": [
+            {
+              "id": "nb13",
+              "step": "D",
+              "alter": 0,
+              "octave": 5
+            }
+          ]
+        },
+        {
+          "id": "eb14",
+          "dur": [
+            1,
+            4
+          ],
+          "notes": [
+            {
+              "id": "nb14",
+              "step": "C",
+              "alter": 1,
+              "octave": 5
+            }
+          ]
+        },
+        {
+          "id": "eb15",
+          "dur": [
+            1,
+            4
+          ],
+          "notes": [
+            {
+              "id": "nb15",
+              "step": "D",
+              "alter": 0,
+              "octave": 5
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "vb6",
+      "measure": "m6",
+      "staff": "s1",
+      "voice": 2,
+      "events": [
+        {
+          "id": "eb16",
+          "dur": [
+            1,
+            2
+          ],
+          "notes": [
+            {
+              "id": "nb16",
+              "step": "B",
+              "alter": 0,
+              "octave": 4
+            }
+          ]
+        },
+        {
+          "id": "eb17",
+          "dur": [
+            1,
+            4
+          ],
+          "notes": [
+            {
+              "id": "nb17",
+              "step": "C",
+              "alter": 1,
+              "octave": 5
+            }
+          ]
+        },
+        {
+          "id": "eb18",
+          "dur": [
+            1,
+            4
+          ],
+          "notes": [
+            {
+              "id": "nb18",
+              "step": "A",
+              "alter": 0,
+              "octave": 4
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "vb7",
+      "measure": "m7",
+      "staff": "s1",
+      "voice": 2,
+      "events": [
+        {
+          "id": "eb19",
+          "dur": [
+            1,
+            4
+          ],
+          "notes": [
+            {
+              "id": "nb19",
+              "step": "B",
+              "alter": 0,
+              "octave": 4
+            }
+          ]
+        },
+        {
+          "id": "eb20",
+          "dur": [
+            1,
+            4
+          ],
+          "notes": [
+            {
+              "id": "nb20",
+              "step": "B",
+              "alter": 0,
+              "octave": 4
+            }
+          ]
+        },
+        {
+          "id": "eb21",
+          "dur": [
+            1,
+            4
+          ],
+          "notes": [
+            {
+              "id": "nb21",
+              "step": "A",
+              "alter": 0,
+              "octave": 4
+            }
+          ]
+        },
+        {
+          "id": "eb22",
+          "dur": [
+            1,
+            4
+          ],
+          "notes": [
+            {
+              "id": "nb22",
+              "step": "G",
+              "alter": 0,
+              "octave": 4
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "vb8",
+      "measure": "m8",
+      "staff": "s1",
+      "voice": 2,
+      "events": [
+        {
+          "id": "eb23",
+          "dur": [
+            1,
+            1
+          ],
+          "notes": [
+            {
+              "id": "nb23",
+              "step": "F",
+              "alter": 1,
+              "octave": 4
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "vc1",
+      "measure": "m1",
+      "staff": "s2",
+      "voice": 1,
+      "events": [
+        {
+          "id": "ec1",
+          "dur": [
+            1,
+            2
+          ],
+          "notes": [
+            {
+              "id": "nc1",
+              "step": "D",
+              "alter": 0,
+              "octave": 3
+            },
+            {
+              "id": "nc2",
+              "step": "A",
+              "alter": 0,
+              "octave": 3
+            }
+          ]
+        },
+        {
+          "id": "ec2",
+          "dur": [
+            1,
+            4
+          ],
+          "notes": [
+            {
+              "id": "nc3",
+              "step": "D",
+              "alter": 0,
+              "octave": 3
+            }
+          ]
+        },
+        {
+          "id": "ec3",
+          "dur": [
+            1,
+            4
+          ],
+          "notes": [
+            {
+              "id": "nc4",
+              "step": "F",
+              "alter": 1,
+              "octave": 3
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "vc2",
+      "measure": "m2",
+      "staff": "s2",
+      "voice": 1,
+      "events": [
+        {
+          "id": "ec4",
+          "dur": [
+            1,
+            2
+          ],
+          "notes": [
+            {
+              "id": "nc5",
+              "step": "E",
+              "alter": 0,
+              "octave": 3
+            },
+            {
+              "id": "nc6",
+              "step": "B",
+              "alter": 0,
+              "octave": 3
+            }
+          ]
+        },
+        {
+          "id": "ec5",
+          "dur": [
+            1,
+            2
+          ],
+          "notes": [
+            {
+              "id": "nc7",
+              "step": "A",
+              "alter": 0,
+              "octave": 2
+            },
+            {
+              "id": "nc8",
+              "step": "A",
+              "alter": 0,
+              "octave": 3
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "vc3",
+      "measure": "m3",
+      "staff": "s2",
+      "voice": 1,
+      "events": [
+        {
+          "id": "ec6",
+          "dur": [
+            1,
+            4
+          ],
+          "notes": [
+            {
+              "id": "nc9",
+              "step": "B",
+              "alter": 0,
+              "octave": 2
+            }
+          ]
+        },
+        {
+          "id": "ec7",
+          "dur": [
+            1,
+            4
+          ],
+          "notes": [
+            {
+              "id": "nc10",
+              "step": "E",
+              "alter": 0,
+              "octave": 3
+            }
+          ]
+        },
+        {
+          "id": "ec8",
+          "dur": [
+            1,
+            2
+          ],
+          "notes": [
+            {
+              "id": "nc11",
+              "step": "A",
+              "alter": 0,
+              "octave": 2
+            },
+            {
+              "id": "nc12",
+              "step": "C",
+              "alter": 1,
+              "octave": 3
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "vc4",
+      "measure": "m4",
+      "staff": "s2",
+      "voice": 1,
+      "events": [
+        {
+          "id": "ec9",
+          "dur": [
+            1,
+            4
+          ],
+          "notes": [
+            {
+              "id": "nc13",
+              "step": "A",
+              "alter": 0,
+              "octave": 2
+            }
+          ]
+        },
+        {
+          "id": "ec10",
+          "dur": [
+            1,
+            4
+          ],
+          "notes": [
+            {
+              "id": "nc14",
+              "step": "A",
+              "alter": 0,
+              "octave": 3
+            }
+          ]
+        },
+        {
+          "id": "ec11",
+          "dur": [
+            1,
+            2
+          ],
+          "notes": [
+            {
+              "id": "nc15",
+              "step": "D",
+              "alter": 0,
+              "octave": 3
+            },
+            {
+              "id": "nc16",
+              "step": "A",
+              "alter": 0,
+              "octave": 3
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "vc5",
+      "measure": "m5",
+      "staff": "s2",
+      "voice": 1,
+      "events": [
+        {
+          "id": "ec12",
+          "dur": [
+            1,
+            4
+          ],
+          "notes": [
+            {
+              "id": "nc17",
+              "step": "D",
+              "alter": 0,
+              "octave": 3
+            }
+          ]
+        },
+        {
+          "id": "ec13",
+          "dur": [
+            1,
+            4
+          ],
+          "notes": [
+            {
+              "id": "nc18",
+              "step": "B",
+              "alter": 0,
+              "octave": 3
+            }
+          ]
+        },
+        {
+          "id": "ec14",
+          "dur": [
+            1,
+            4
+          ],
+          "notes": [
+            {
+              "id": "nc19",
+              "step": "A",
+              "alter": 0,
+              "octave": 3
+            }
+          ]
+        },
+        {
+          "id": "ec15",
+          "dur": [
+            1,
+            4
+          ],
+          "notes": [
+            {
+              "id": "nc20",
+              "step": "B",
+              "alter": 0,
+              "octave": 3
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "vc6",
+      "measure": "m6",
+      "staff": "s2",
+      "voice": 1,
+      "events": [
+        {
+          "id": "ec16",
+          "dur": [
+            1,
+            2
+          ],
+          "notes": [
+            {
+              "id": "nc21",
+              "step": "E",
+              "alter": 0,
+              "octave": 3
+            },
+            {
+              "id": "nc22",
+              "step": "G",
+              "alter": 0,
+              "octave": 3
+            }
+          ]
+        },
+        {
+          "id": "ec17",
+          "dur": [
+            1,
+            2
+          ],
+          "notes": [
+            {
+              "id": "nc23",
+              "step": "A",
+              "alter": 0,
+              "octave": 2
+            },
+            {
+              "id": "nc24",
+              "step": "E",
+              "alter": 0,
+              "octave": 3
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "vc7",
+      "measure": "m7",
+      "staff": "s2",
+      "voice": 1,
+      "events": [
+        {
+          "id": "ec18",
+          "dur": [
+            1,
+            4
+          ],
+          "notes": [
+            {
+              "id": "nc25",
+              "step": "G",
+              "alter": 0,
+              "octave": 2
+            }
+          ]
+        },
+        {
+          "id": "ec19",
+          "dur": [
+            1,
+            4
+          ],
+          "notes": [
+            {
+              "id": "nc26",
+              "step": "G",
+              "alter": 0,
+              "octave": 3
+            }
+          ]
+        },
+        {
+          "id": "ec20",
+          "dur": [
+            1,
+            4
+          ],
+          "notes": [
+            {
+              "id": "nc27",
+              "step": "A",
+              "alter": 0,
+              "octave": 3
+            }
+          ]
+        },
+        {
+          "id": "ec21",
+          "dur": [
+            1,
+            4
+          ],
+          "notes": [
+            {
+              "id": "nc28",
+              "step": "A",
+              "alter": 0,
+              "octave": 2
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "vc8",
+      "measure": "m8",
+      "staff": "s2",
+      "voice": 1,
+      "events": [
+        {
+          "id": "ec22",
+          "dur": [
+            1,
+            1
+          ],
+          "notes": [
+            {
+              "id": "nc29",
+              "step": "D",
+              "alter": 0,
+              "octave": 2
+            },
+            {
+              "id": "nc30",
+              "step": "D",
+              "alter": 0,
+              "octave": 3
+            },
+            {
+              "id": "nc31",
+              "step": "A",
+              "alter": 0,
+              "octave": 3
+            }
+          ]
+        }
+      ]
+    }
+  ],
+  "spans": [
+    {
+      "id": "x1",
+      "type": "tie",
+      "from": "n12",
+      "to": "n13"
+    }
+  ]
+}

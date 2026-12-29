@@ -1,0 +1,105 @@
+{
+  "format": "grafite.mezzoforte",
+  "version": 1,
+  "page": {
+    "width": 210,
+    "height": 297,
+    "margins": {
+      "top": 98.5,
+      "right": 55,
+      "bottom": 98.5,
+      "left": 55
+    },
+    "blankPages": 1
+  },
+  "style": {
+    "staffHeight": 7,
+    "staffDistance": 9,
+    "systemDistance": 11,
+    "headerGap": 8
+  },
+  "layers": [
+    {
+      "id": "background",
+      "visible": true,
+      "locked": false,
+      "export": true
+    },
+    {
+      "id": "staves",
+      "visible": true,
+      "locked": false,
+      "export": true
+    },
+    {
+      "id": "music",
+      "visible": true,
+      "locked": false,
+      "export": true
+    },
+    {
+      "id": "annotations",
+      "visible": true,
+      "locked": false,
+      "export": true
+    },
+    {
+      "id": "text",
+      "visible": true,
+      "locked": false,
+      "export": true
+    }
+  ],
+  "freeItems": [
+    {
+      "id": "t1",
+      "type": "text",
+      "role": "free",
+      "text": "Print check",
+      "layer": "text",
+      "page": 1,
+      "anchor": {
+        "h": "center",
+        "v": "margin-top",
+        "dx": 0,
+        "dy": -55
+      },
+      "font": {
+        "size": 24,
+        "bold": true
+      }
+    },
+    {
+      "id": "t2",
+      "type": "text",
+      "role": "free",
+      "text": "Print this page at 100% (no scaling), or save it as PDF.\nThe staff lines below must be exactly 100 mm long.\nFrom the first line to the last, the music must be exactly 100 mm high.",
+      "layer": "text",
+      "page": 1,
+      "anchor": {
+        "h": "center",
+        "v": "margin-top",
+        "dx": 0,
+        "dy": -38
+      },
+      "font": {
+        "size": 11
+      }
+    }
+  ],
+  "parts": [
+    {
+      "id": "p1",
+      "name": "",
+      "staves": [
+        {
+          "id": "s1",
+          "clef": "G2"
+        }
+      ]
+    }
+  ],
+  "measures": [],
+  "voices": [],
+  "spans": []
+}
