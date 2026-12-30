@@ -187,6 +187,11 @@ function noteSection(app) {
       {content: "♮", label: "Natural", run: () => input.alter(0), pressed: alterIs(0), enabled: hasNotes},
       {content: "♯", label: "Sharp", run: () => input.alter(1), pressed: alterIs(1), enabled: hasNotes},
     ]),
+    ...(input.active ? [] : [buttons("commands", [
+      {content: "Other voice", label: "Move to the other voice (V)", run: () => app.moveNotes({voice: true}), enabled: hasNotes},
+      {content: "Staff above", label: "Move to the staff above (Alt+↑)", run: () => app.moveNotes({staff: -1}), enabled: () => hasNotes() && staffList(app.document).length > 1},
+      {content: "Staff below", label: "Move to the staff below (Alt+↓)", run: () => app.moveNotes({staff: 1}), enabled: () => hasNotes() && staffList(app.document).length > 1},
+    ])]),
     ...(input.active ? [field({label: "Tuplet (U for triplets)", kind: "select", wide: true,
       options: () => [["", "None"], ...TUPLETS.map(([[count, normal], name]) => [`${count}/${normal}`, `${name}: ${count} in the time of ${normal}`])],
       get: () => input.tuplet?.join("/") ?? "", set: value => input.setTuplet(value ? pair(value) : null)})] : []));
@@ -246,6 +251,11 @@ function signSections(app) {
       get: () => current()?.value.side ?? "", set: side => app.commit("Turn slur", setSide(app.document, app.selection[0], side || null))})] : []),
     ...(single ? [field({label: "Right by (spaces)", kind: "number", step: 0.25, ...offset("dx")}),
       field({label: "Down by (spaces)", kind: "number", step: 0.25, ...offset("dy")})] : []),
+    ...(single && ["slur", "crescendo", "diminuendo"].includes(type) ? [buttons("ends", [
+      {content: "← Start", label: "Start one note earlier (Alt+Shift+←)", run: () => app.moveEnds("from", -1)},
+      {content: "Start →", label: "Start one note later (Alt+Shift+→)", run: () => app.moveEnds("from", 1)},
+      {content: "← End", label: "End one note earlier (Alt+←)", run: () => app.moveEnds("to", -1)},
+      {content: "End →", label: "End one note later (Alt+→)", run: () => app.moveEnds("to", 1)}])] : []),
     buttons("commands", [
       {content: "Reset position", label: "Back to the automatic position", enabled: () => ids().some(id => findSign(app.document, id).value.offset),
         run: () => app.commit("Reset position", ids().flatMap(id => setOffset(app.document, id, {dx: 0, dy: 0})))},

@@ -32,6 +32,7 @@ button:disabled, select:disabled, input:disabled { opacity: .5; }
 
 .topbar { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 14px; padding: 5px 12px; background: var(--panel); border-bottom: 1px solid var(--edge); }
 .group { display: flex; gap: 4px; }
+#sample { width: 104px; }
 .identity { display: flex; align-items: center; gap: 2px; }
 .identity h1 { font-size: 19px; letter-spacing: .16em; font-weight: 800; line-height: 1.1; }
 .identity h1 span { display: block; margin-top: 4px; color: var(--muted); font-size: 10px; font-weight: 500; letter-spacing: 0; }

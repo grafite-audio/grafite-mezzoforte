@@ -45,6 +45,7 @@
         <option value="copyright">Copyright</option>
         <option value="free">Free text (T)</option>
       </select>
+      <button type="button" data-command="transpose">Transpose…</button>
     </div>
     <div class="group">
       <select id="zoom" aria-label="Zoom">
@@ -87,7 +88,18 @@
           <dt>Backspace</dt><dd>Take back the last note</dd>
           <dt>S</dt><dd>Start a slur at the last note; again, end it</dd>
           <dt>Click</dt><dd>Write a note at that height</dd>
+          <dt>Ctrl/Cmd + V</dt><dd>Paste at the insertion point</dd>
           <dt>Outside writing</dt><dd>The same keys change selected notes; drag a note to change its pitch. Click a head of a chord to select that note alone</dd>
+        </dl>
+      </details>
+      <details>
+        <summary>Copying and moving notes</summary>
+        <dl>
+          <dt>Ctrl/Cmd + C, X</dt><dd>Copy or cut the selected notes with their signs, or the measure chosen by a click</dd>
+          <dt>Ctrl/Cmd + V</dt><dd>Paste from the selected note or measure on, in place of what is there</dd>
+          <dt>V</dt><dd>Move the selected notes to the other voice</dd>
+          <dt>Alt + ↑, ↓</dt><dd>Move them to the staff above or below, at the same pitch</dd>
+          <dt>Transpose…</dt><dd>Move the selected notes, or the whole piece, by an interval</dd>
         </dl>
       </details>
       <details>
@@ -99,6 +111,7 @@
           <dt>L</dt><dd>Lyrics: Space goes to the next note, - divides a word, _ holds a syllable, ↑ and ↓ change verse. Pasting a text with hyphens fills one note for each syllable</dd>
           <dt>H</dt><dd>Chord symbols: Space goes to the next note</dd>
           <dt>Click, drag, arrows</dt><dd>Select a sign and move it; Reset position puts it back</dd>
+          <dt>Alt + ←, →</dt><dd>Move the end of a slur or hairpin; with Shift, its start</dd>
           <dt>Double click, Enter</dt><dd>Edit the words of a sign</dd>
           <dt>Delete</dt><dd>Delete the selected sign</dd>
         </dl>
@@ -127,6 +140,29 @@
     <span id="notice" role="status"></span>
     <span id="selection" aria-live="polite"></span>
   </footer>
+  <dialog id="transpose-dialog" aria-labelledby="transpose-title">
+    <form method="dialog">
+      <h2 id="transpose-title">Transpose</h2>
+      <label class="field"><span>Interval</span><select id="transpose-interval" autofocus></select></label>
+      <label class="field"><span>Direction</span>
+        <select id="transpose-direction">
+          <option value="up" selected>Up</option>
+          <option value="down">Down</option>
+        </select>
+      </label>
+      <label class="field"><span>What</span>
+        <select id="transpose-scope">
+          <option value="selection">Selected notes</option>
+          <option value="piece">Whole piece</option>
+        </select>
+      </label>
+      <label class="field check"><span>Change the key signatures too</span><input id="transpose-keys" type="checkbox" checked></label>
+      <div class="actions">
+        <button type="button" id="transpose-cancel">Cancel</button>
+        <button type="submit" value="transpose" class="primary">Transpose</button>
+      </div>
+    </form>
+  </dialog>
   <dialog id="png-dialog" aria-labelledby="png-title">
     <form method="dialog">
       <h2 id="png-title">Export PNG</h2>

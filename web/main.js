@@ -5,14 +5,17 @@ import {measureContexts} from "./model/music.js";
 import {layoutDocument} from "./layout/layout.js";
 import {deleteItems, findItem, insertItem, kindOf, moveItems, musicIsOpen, newText, selectableIds, setItems, TEXT_PRESETS}
   from "./editor/commands.js";
+import {copyNotes, cutNotes, parseFragment, pasteNotes, serializeFragment} from "./editor/clipboard.js";
 import {claimRecovery, exportPng, fileName, loadFonts, preparePrinting, readFile, recovery, saveFile}
   from "./editor/files.js";
 import {itemsOn, keepOnPage, selectedOn, union} from "./editor/geometry.js";
 import {DURATIONS, NoteInput} from "./editor/note-input.js";
 import {clearMeasure, deleteEvents, durationName, eventIds, locate} from "./editor/notes.js";
+import {moveNotes} from "./editor/move.js";
 import {createLayers, createProperties} from "./editor/panels.js";
 import {SignWriter} from "./editor/sign-writer.js";
-import {deleteSigns, findSign, moveSigns, placeOfSign, toggleArticulation, toggleSpan} from "./editor/signs.js";
+import {deleteSigns, findSign, moveSigns, moveSpanEnd, placeOfSign, toggleArticulation, toggleSpan} from "./editor/signs.js";
+import {INTERVALS, transpose} from "./editor/transpose.js";
 import {attachPointer} from "./editor/pointer.js";
 import {openTextEditor} from "./editor/text-editor.js";
 import {PageView, SCREEN_PIXELS_PER_MM} from "./editor/view.js";
@@ -98,6 +101,22 @@ const app = {
     else if (app.selectionKind === "sign") app.commit("Delete sign", deleteSigns(app.document, app.selection));
     else app.attempt(() => app.commit("Delete notes", deleteEvents(app.document, app.selection)));
   },
+  // Moves the selected notes to the other voice, {voice: true}, or by a staff.
+  moveNotes(to) {
+    app.attempt(() => {
+      const {operations, ids, lost} = moveNotes(app.document, app.selection, to);
+      if (!app.commit("Move notes", operations)) return;
+      app.select(ids);
+      if (lost) fail(`${lost} slur${lost === 1 ? " or hairpin was" : "s or hairpins were"} removed: both ends must stay on one staff.`);
+    });
+  },
+  // Moves the "from" or "to" end of the selected slurs and hairpins by a note.
+  moveEnds(end, step) {
+    const spans = app.selection.filter(id => findSign(app.document, id)?.kind === "span");
+    if (!spans.length) { fail("Select a slur or a hairpin to move its ends."); return; }
+    app.attempt(() => app.commit("Move end of sign", spans.flatMap(id => moveSpanEnd(app.document, id, end, step)),
+      {mergeKey: `${end} ${spans.join()}`}));
+  },
   setTool(tool) {
     if (tool === "notes") app.input.start();
     else if (app.input.active) app.input.stop();
@@ -166,6 +185,7 @@ function showStatus() {
   const extra = pages.length > app.view.scene.musicPages ? [`Page ${pages.length} stays because it has text.`] : [];
   const issue = pages.flatMap(page => page.slots).find(isIssue);
   if (issue) extra.push(`Measure ${numberOf(issue.measure)} is ${issue.status === "overfull" ? "too full" : "incomplete"}.`);
+  document.querySelector("[data-command=transpose]").disabled = !app.document.voices.length;
   $("notes").setAttribute("aria-pressed", String(app.input.active));
   $("notice").textContent = [message, ...warnings.map(code => WARNINGS[code]), ...extra].filter(Boolean).join(" ");
   $("selection").textContent = describe();
@@ -302,7 +322,7 @@ function selectNeighbour(step) {
   const next = ids[ids.indexOf(current.id) + step];
   if (!next) return;
   app.select([next]);
-  app.view.scene.pages.forEach((page, i) => { for (const item of itemsOn(page, new Set([next]))) app.view.reveal(i, item.box); });
+  reveal(next);
 }
 
 // Keys for signs on the selected notes, or on the last one written.
@@ -322,12 +342,85 @@ function signKey(event, key) {
   return true;
 }
 
+// ---- Clipboard ----
+
+// The browser's own copy, cut and paste events need no permission, and also
+// come from its menus. Text fields keep their usual behaviour.
+const inField = event => Boolean(document.querySelector("dialog[open]") || event.target.closest?.("textarea, input:not([type=checkbox])"));
+
+function copy(event) {
+  if (inField(event) || pointer.active) return;
+  const cut = event.type === "cut";
+  let ids = app.selectionKind === "note" ? app.selection : [];
+  // A measure chosen by a click is copied for its staff.
+  if (!app.selection.length && app.focus && !app.input.active) ids = app.document.voices
+    .filter(voice => voice.measure === app.focus.measure && voice.staff === app.focus.staff).flatMap(voice => voice.events.map(item => item.id));
+  if (!ids.length) {
+    if (!getSelection().isCollapsed) return;      // words of the page
+    fail(app.selectionKind ? "Only notes can be copied; their signs go along with them." : "Select the notes to copy first.");
+    return;
+  }
+  event.preventDefault();
+  if (!musicIsOpen(app.document)) { fail("The music layer is hidden or locked."); return; }
+  app.attempt(() => {
+    const copied = copyNotes(app.document, ids);
+    event.clipboardData.setData("text/plain", serializeFragment(copied.fragment));
+    if (cut) app.commit("Cut notes", cutNotes(app.document, copied));
+    else app.say("Copied.");
+  });
+}
+
+// Where pasted notes go: the insertion point, the first selected note on the
+// highest staff, or the start of the chosen measure.
+function pastePlace() {
+  const {document: score, input, focus} = app;
+  if (input.active) return input.place;
+  if (app.selectionKind === "note") {
+    const found = eventIds(score, app.selection).map(id => locate(score, id));
+    const staves = score.parts.flatMap(part => part.staves.map(staff => staff.id));
+    const order = item => [item.context.index, item.onset[0] / item.onset[1]];
+    const [first] = found.toSorted((a, b) => order(a)[0] - order(b)[0] || order(a)[1] - order(b)[1]);
+    const staff = staves.find(id => found.some(item => item.track.staff === id));
+    const voices = new Set(found.map(item => item.track.voice));
+    return {measure: first.context.id, staff, onset: first.onset, ...(voices.size === 1 && {voice: first.track.voice})};
+  }
+  if (focus) return {...focus, onset: [0, 1]};
+  return score.measures.length ? null : {measure: null, staff: score.parts[0].staves[0].id, onset: [0, 1]};
+}
+
+function paste(event) {
+  if (inField(event) || pointer.active) return;
+  event.preventDefault();
+  if (!musicIsOpen(app.document)) { fail("The music layer is hidden or locked."); return; }
+  app.attempt(() => {
+    const fragment = parseFragment(event.clipboardData.getData("text/plain"));
+    if (!fragment) { fail("There are no copied notes to paste."); return; }
+    const place = pastePlace();
+    if (!place) { fail("Select a note or click a measure first: the notes go there."); return; }
+    const {operations, ids, next} = pasteNotes(app.document, place, fragment);
+    const {input} = app;
+    if (input.active) input.place = next;         // first: committing redraws it
+    if (!app.commit("Paste notes", operations)) { if (input.active) input.place = place; return; }
+    if (input.active) { app.refresh(); input.reveal(); } else if (ids.length) { app.select(ids); reveal(ids[0]); }
+  });
+}
+for (const type of ["copy", "cut"]) addEventListener(type, copy);
+addEventListener("paste", paste);
+
+const reveal = id => app.view.scene.pages.forEach((page, i) => { for (const item of itemsOn(page, new Set([id]))) app.view.reveal(i, item.box); });
+
 // Keys for selected notes. Returns whether the key was used.
 function noteKey(event, key) {
   const digit = DURATIONS.find(([number]) => number === key);
   const {input} = app;
+  if (event.altKey) {
+    if (key !== "ArrowUp" && key !== "ArrowDown") return false;
+    app.moveNotes({staff: key === "ArrowUp" ? -1 : 1});
+    return true;
+  }
   if (signKey(event, key)) return true;
-  if (digit) input.setBase(digit[1]);
+  if (key === "v") app.moveNotes({voice: true});
+  else if (digit) input.setBase(digit[1]);
   else if (/^[a-g]$/.test(key) && event.shiftKey) input.addLetter(key);
   else if (key === "t") input.tie();
   else if (key === ".") input.toggleDot();
@@ -352,6 +445,14 @@ const commands = {
   },
   undo() { message = ""; history.undo(); },
   redo() { message = ""; history.redo(); },
+  transpose() {
+    const some = app.selectionKind === "note";
+    const scope = $("transpose-scope");
+    scope.options[0].disabled = !some;
+    scope.value = some ? "selection" : "piece";
+    $("transpose-keys").disabled = some;
+    $("transpose-dialog").showModal();
+  },
   png() { $("png-dialog").showModal(); },
   async print() { await loadFonts(); print(); },
 };
@@ -391,6 +492,23 @@ $("png-dialog").addEventListener("close", async event => {
   catch (error) { fail(`PNG export failed: ${error.message}`); }
 });
 
+$("transpose-interval").replaceChildren(...INTERVALS.map(([label], i) => new Option(label, i)));
+$("transpose-interval").value = "2";
+$("transpose-scope").addEventListener("change", event => { $("transpose-keys").disabled = event.target.value !== "piece"; });
+// Not a submit button: Enter in a field must not cancel.
+$("transpose-cancel").addEventListener("click", () => $("transpose-dialog").close("cancel"));
+$("transpose-dialog").addEventListener("close", event => {
+  if (event.target.returnValue !== "transpose") return;
+  event.target.returnValue = "";
+  if (!musicIsOpen(app.document)) { fail("The music layer is hidden or locked."); return; }
+  const [, steps, semitones] = INTERVALS[$("transpose-interval").value];
+  const sign = $("transpose-direction").value === "up" ? 1 : -1;
+  const piece = $("transpose-scope").value === "piece";
+  app.attempt(() => app.commit("Transpose", transpose(app.document, piece ? null : app.selection,
+    {steps: steps * sign, semitones: semitones * sign}, {keys: piece && $("transpose-keys").checked})));
+  $("pages").focus({preventScroll: true});
+});
+
 const ARROWS = {ArrowLeft: [-1, 0], ArrowRight: [1, 0], ArrowUp: [0, -1], ArrowDown: [0, 1]};
 addEventListener("keydown", event => {
   if (event.isComposing || document.querySelector("dialog[open]")) return;
@@ -425,8 +543,13 @@ addEventListener("keydown", event => {
     if (signKey(event, key) || app.input.key(event, key)) event.preventDefault();
     return;
   }
-  if (event.altKey) return;
   if (app.selectionKind === "note" && noteKey(event, key)) { event.preventDefault(); return; }
+  if (event.altKey) {
+    if (app.selectionKind !== "sign" || !["ArrowLeft", "ArrowRight"].includes(key)) return;
+    event.preventDefault();
+    app.moveEnds(event.shiftKey ? "from" : "to", key === "ArrowLeft" ? -1 : 1);
+    return;
+  }
   const onButton = event.target.closest?.("button, summary");
   const arrow = ARROWS[event.key];
   if (arrow && app.selection.length) nudge(...arrow.map(value => value * (app.selectionKind === "sign" ? event.shiftKey ? 1 : 0.25 : event.shiftKey ? 5 : 0.5)));

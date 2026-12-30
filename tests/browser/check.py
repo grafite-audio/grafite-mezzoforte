@@ -387,6 +387,156 @@ def check_signs(page, url, shot):
     assert not problems, problems
 
 
+def check_editing(page, url, shot):
+    """Phase 4, block 1: clipboard, transposition, voices, staves, ends of slurs."""
+    problems = []
+    page.on("console", lambda m: m.type in ("error", "warning") and problems.append(m.text))
+    page.on("pageerror", lambda e: problems.append(str(e)))
+    page.on("dialog", lambda d: d.accept())
+    page.goto(url)
+    page.wait_for_selector(".page svg")
+    press = page.keyboard.press
+
+    def saved():
+        page.wait_for_timeout(250)
+        with page.expect_download() as info:
+            page.click("[data-command=save]")
+        return json.loads(Path(info.value.path()).read_text("utf-8"))
+
+    def music(score, staff="s1", voice=1):
+        voices = {v["measure"]: v for v in score["voices"] if v["staff"] == staff and v["voice"] == voice}
+        names = lambda e: "+".join(n["step"] + {1: "#", -1: "b", 0: ""}[n["alter"]] + str(n["octave"]) for n in e.get("notes", [])) or "r"
+        return [" ".join(names(e) for e in voices[m["id"]]["events"]) if m["id"] in voices else "-" for m in score["measures"]]
+
+    def choose(name, **options):
+        box = page.locator(f'[data-id="{name}"] path').first.bounding_box()
+        for key in options.get("modifiers", []):
+            page.keyboard.down(key)
+        page.mouse.click(box["x"] + box["width"] / 2, box["y"] + box["height"] / 2)
+        for key in options.get("modifiers", []):
+            page.keyboard.up(key)
+
+    def click_measure(number):
+        """Beside the notes, near the end of a measure of the first system."""
+        lines = page.locator('.page [data-id="s1"]').first.bounding_box()
+        page.mouse.click(lines["x"] + lines["width"] * (number + 0.98) / 4, lines["y"] - 12)
+
+    page.click('#properties [role=tab]:has-text("Page")')
+    page.locator("#properties label.field", has=page.locator("span", has_text="Ensemble")).locator("select").select_option("piano")
+    page.locator("#pages").focus()
+    for key in "n5cdef":
+        press(key)
+    press("Escape")
+    names = [e["id"] for e in saved()["voices"][0]["events"]]
+    choose(names[0])
+    choose(names[1], modifiers=["Shift"])
+    press("s")
+    press(f"{CTRL}+c")
+    assert page.inner_text("#notice") == "Copied.", page.inner_text("#notice")
+
+    # Paste at a note, then at the insertion point in another staff.
+    choose(names[2])
+    press(f"{CTRL}+v")
+    score = saved()
+    assert music(score)[0] == "C5 D5 C5 D5", music(score)
+    assert len(score["spans"]) == 2 and "2 notes selected" in page.inner_text("#selection")
+    press("n")
+    press("Alt+ArrowDown")
+    press(f"{CTRL}+v")
+    press("g")
+    score = saved()
+    assert music(score, "s2")[0] == "r C5 D5" and music(score, "s2")[1].startswith("G"), music(score, "s2")
+    press("Escape")
+    page.click("#undo"); page.click("#undo")
+
+    # Cut and paste through the clipboard, and what is not music.
+    choose(names[0])
+    press(f"{CTRL}+x")
+    assert music(saved())[0].startswith("r D5"), music(saved())
+    page.click("#undo")
+    assert len(saved()["spans"]) == 2
+    page.evaluate("""() => {
+      const data = new DataTransfer();
+      data.setData("text", "hello");
+      document.body.dispatchEvent(new ClipboardEvent("paste", {clipboardData: data, cancelable: true, bubbles: true}));
+    }""")
+    assert "no copied notes" in page.inner_text("#notice"), page.inner_text("#notice")
+
+    # To the other voice, to the lower staff and back.
+    choose(names[0])
+    press("v")
+    assert music(saved(), voice=2)[0].startswith("C5"), music(saved(), voice=2)
+    press("v")
+    press("Alt+ArrowDown")
+    assert "removed" in page.inner_text("#notice"), page.inner_text("#notice")
+    score = saved()
+    assert music(score)[0].startswith("r D5") and music(score, "s2")[0].startswith("C5"), music(score, "s2")
+    shot("moved")
+    press("Alt+ArrowUp")
+    assert music(saved())[0] == "C5 D5 C5 D5"
+    press("Alt+ArrowUp")
+    assert "no staff above" in page.inner_text("#notice")
+
+    # The ends of a slur.
+    score = saved()
+    slur = score["spans"][0]
+    events = [e["id"] for e in score["voices"][0]["events"]]
+    box = page.locator(f'[data-id="{slur["id"]}"]').first.bounding_box()
+    for part in range(0, 21):
+        page.mouse.click(box["x"] + box["width"] / 2, box["y"] + box["height"] * part / 20)
+        if page.inner_text("#selection").startswith("Slur"):
+            break
+    assert page.inner_text("#selection").startswith("Slur"), page.inner_text("#selection")
+    press("Alt+Shift+ArrowLeft")
+    assert saved()["spans"][0]["from"] == events[1]
+    page.click('#properties button:has-text("← End")')
+    assert saved()["spans"][0]["to"] == events[2]
+    shot("slur-ends")
+
+    # Transposition of the piece with its key, and of a selection without.
+    press("Escape")
+    page.click("[data-command=transpose]")
+    assert page.input_value("#transpose-scope") == "piece"
+    shot("transpose")
+    page.click("#transpose-dialog button[value=transpose]")
+    score = saved()
+    assert score["measures"][0]["key"] == 2 and music(score)[0] == "D5 E5 D5 E5", music(score)
+    choose(events[0])
+    page.click("[data-command=transpose]")
+    assert page.input_value("#transpose-scope") == "selection"
+    page.select_option("#transpose-interval", label="Minor third")
+    page.select_option("#transpose-direction", "down")
+    page.click("#transpose-dialog button[value=transpose]")
+    score = saved()
+    assert score["measures"][0]["key"] == 2 and music(score)[0] == "B4 E5 D5 E5", music(score)
+    page.click("[data-command=transpose]")
+    page.click("#transpose-cancel")
+    assert music(saved()) == music(score)
+
+    # A measure chosen by a click is copied whole.
+    click_measure(0)
+    assert page.inner_text("#selection") == "Measure 1", page.inner_text("#selection")
+    press(f"{CTRL}+c")
+    click_measure(2)
+    chosen = page.inner_text("#selection")
+    press(f"{CTRL}+v")
+    number = int(chosen.split()[1])
+    assert number > 1 and music(saved())[number - 1] == "B4 E5 D5 E5", (chosen, music(saved()))
+    shot("copied")
+
+    # The clipboard reaches another tab.
+    other = page.context.new_page()
+    other.on("dialog", lambda d: d.accept())
+    other.goto(url)
+    other.wait_for_selector(".page svg")
+    other.locator("#pages").focus()
+    other.keyboard.press("n")
+    other.keyboard.press(f"{CTRL}+v")
+    assert other.locator('.page [data-id="e1"]').count() == 1, other.inner_text("#notice")
+    other.close()
+    assert not problems, problems
+
+
 def main():
     parser = argparse.ArgumentParser()
     parser.add_argument("--chrome")
@@ -642,6 +792,9 @@ def main():
         page.close()
         page = context.new_page()
         check_signs(page, url, shot)
+        page.close()
+        page = context.new_page()
+        check_editing(page, url, shot)
         browser.close()
     server.shutdown()
     print("browser check passed")
