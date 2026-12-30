@@ -1,16 +1,17 @@
 # Handover
 
 Where development stopped, and what someone needs to start again without the
-conversations that led here. State of 30 December 2026, version 0.6.0. Update this
+conversations that led here. State of 30 December 2026, version 0.7.0. Update this
 file at the end of every block of work.
 
 ## Where things stand
 
-Phases 0 to 3 are done. Mezzoforte writes, edits and prints music with two voices
-on each staff and all the common signs. Nothing is half finished: the tests pass
-and the documents match the code. The next step is block 1 of phase 4, in the
-[implementation plan](IMPLEMENTATION-PLAN.md). It has not been started, and the
-order of the blocks is a proposal the owner has not confirmed yet.
+Phases 0 to 3 are done, and so is block 1 of phase 4: clipboard, transposition,
+notes moved between voices and staves, ends of slurs and hairpins. It is on the
+branch `phase-4-editing`, and the owner has not tried it yet. Nothing is half
+finished: the tests pass and the documents match the code. The next step is block 2
+of phase 4, in the [implementation plan](IMPLEMENTATION-PLAN.md). After the
+features, the owner wants a review of where all the graphic elements are placed.
 
 Read in this order: this file, the [design](DESIGN.md), the plan, then the
 [file format](FILE-FORMAT.md) when the document changes.
@@ -37,7 +38,8 @@ Read in this order: this file, the [design](DESIGN.md), the plan, then the
 - Plain ES modules: no libraries, no build step, Python standard library only for
   the server. Development tools may need more.
 - `web/model`, `web/layout`, `web/render/svg.js` and the commands in `web/editor`
-  (`commands.js`, `notes.js`, `signs.js`, `geometry.js`) never touch the browser,
+  (`commands.js`, `notes.js`, `signs.js`, `clipboard.js`, `move.js`, `transpose.js`,
+  `geometry.js`) never touch the browser,
   so Node can test them.
 - Every change is a list of operations on an immutable document. A command
   returns operations; `History` applies and validates them.
@@ -53,6 +55,9 @@ Read in this order: this file, the [design](DESIGN.md), the plan, then the
 | --- | --- |
 | What a document may contain | `web/model/document.js`, then `docs/FILE-FORMAT.md` |
 | Writing and changing notes | `web/editor/notes.js`; the mode and its keys in `note-input.js` |
+| Copying and pasting | `web/editor/clipboard.js`; the browser events in `web/main.js` |
+| Notes to another voice or staff | `web/editor/move.js` |
+| Transposition | `web/editor/transpose.js` |
 | Marks, slurs, lyrics as data | `web/editor/signs.js`; the field over the page in `sign-writer.js` |
 | How two voices share a staff | `web/layout/music/cells.js` |
 | Distances and rods | `web/layout/music/spacing.js` |
@@ -70,7 +75,7 @@ python3 tests/browser/check.py --chrome PATH --shots DIR
 python3 tools/compare_verovio.py web/samples/small-waltz.mezzo DIR --chrome PATH
 ```
 
-1. `npm test`: 82 Node tests and 4 Python tests. If an intended change moves
+1. `npm test`: 100 Node tests and 4 Python tests. If an intended change moves
    things, regenerate `tests/golden` and look at the difference. Samples that
    should not change must keep the same reference scene.
 2. The browser check drives the real editor in Chrome. Look at the pictures too.
@@ -89,6 +94,9 @@ python3 tools/compare_verovio.py web/samples/small-waltz.mezzo DIR --chrome PATH
   reference scenes. Leave the property out.
 - The bounding box of a slur covers many notes. Clicks and collisions use points
   along the curve.
+- `writeEvents` removes the spans of notes that leave a voice. A command that
+  moves notes puts them back at the end.
+- The top bar is almost full at 1400 pixels. When it wraps, the pages jump.
 - Undo needs no inverse operations: the history keeps the document before and
   after.
 - Regenerating the fonts needs files that are not here: Bravura.otf and its

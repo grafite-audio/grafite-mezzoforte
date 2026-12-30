@@ -300,6 +300,33 @@ An insertion point shows where the next event goes.
 A click on the head of a chord selects that note alone; a click on its stem
 selects the chord.
 
+### Copying, moving and transposing
+
+- **The clipboard holds a fragment**: a stretch of music without measures, as JSON
+  text. It uses the copy, cut and paste events of the browser, which need no
+  permission. Pasted text is checked by the validator of documents first.
+- **Pasting replaces a whole stretch**, in every voice that was copied; moments
+  where a voice had nothing selected become rests. Notes over a barline are
+  divided and tied. Tuplets are copied whole and refused where they would cross a
+  barline.
+- **Marks go along** when a whole event of their staff was copied. Tempo marks and
+  signatures stay. Cutting leaves a mark where another note still needs it.
+- **Moving never loses notes.** To the other voice or another staff, notes replace
+  rests or join notes that start and end with them; anything else is refused.
+  The pitch stays the same, and tied notes move together. A slur or hairpin whose
+  ends would be on two staves goes away, and the status line says so.
+- **Intervals have a written name.** A note that would need three sharps or flats
+  takes the name of the next step. Where a new key would have more than seven,
+  the music under that key takes the other name of the same sound. Percussion
+  staves are not transposed.
+
+| Key | Effect |
+| --- | --- |
+| Ctrl/Cmd+C, X, V | Copy, cut, paste |
+| V, with notes selected | To the other voice |
+| Alt+↑ ↓, with notes selected | To the staff above, below |
+| Alt+← →, with a slur or hairpin selected | Move its end; with Shift, its start |
+
 ### Signs
 
 Two ideas cover all the signs. A **mark** (dynamic, words, chord symbol, tempo)
@@ -323,7 +350,9 @@ A click touches a slur only near its curve: its box covers many notes.
 ### Speed
 
 In a first measurement in Node, 500 measures on 12 pages took about 50 to 100 ms
-to lay out, 10 to 15 ms to validate and 6 ms for the command itself. The target
+to lay out, 10 to 15 ms to validate and 6 ms for the command itself. With version
+0.7.0, in 500 measures of eighths, pasting 8 measures takes about 45 ms, moving them
+to the other voice 35 ms and transposing the piece 50 ms. The target
 is less than 50 ms for ten pages. If longer pieces feel slow, the next step is
 to lay out only the systems that changed.
 

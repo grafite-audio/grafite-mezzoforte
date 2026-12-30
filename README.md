@@ -3,10 +3,10 @@
 The GRAFITE music notation editor. It runs in the browser and is written in
 plain JavaScript, with no external libraries and no build step.
 
-**Status: phase 3 done.** Mezzoforte writes, edits and prints music with up to two
+**Status: phase 3 and block 1 of phase 4 done.** Mezzoforte writes, edits and prints music with up to two
 voices on each staff: notes, chords, ties, tuplets, slurs, dynamics, articulations,
 fingering, lyrics, chord symbols and tempo marks, with titles, free text and
-layers. Copy and paste, repeats and MusicXML come next.
+layers. It copies, transposes and moves notes. Repeats and MusicXML come next.
 
 ## Run
 
@@ -43,6 +43,18 @@ The same keys change notes selected with a click. Click a measure beside its
 notes to change its time, key, clef or barline. The **Page** tab of the side panel
 holds the settings of the page at any time.
 
+## Copy, move and transpose
+
+- **Ctrl/Cmd+C**, **X** and **V** copy, cut and paste notes with their signs, also
+  between tabs. Pasted notes go to the insertion point, to the first selected note
+  or to the measure you clicked, and replace what is there. Click a measure beside
+  its notes to copy all of it, for one staff.
+- **V** moves the selected notes to the other voice, **Alt+↑** and **Alt+↓** to the
+  staff above or below. They go where there are rests, or join notes of the same
+  length. Otherwise nothing changes, and the status line says why.
+- **Transpose…** moves the selected notes, or the whole piece with its key
+  signatures, by an interval. Chord symbols follow.
+
 ## Add signs
 
 Select one or more notes, then use the **Signs** buttons of the side panel or
@@ -60,6 +72,8 @@ these keys:
 Every sign finds its own place. Click a slur, a hairpin or a mark to select it,
 then drag it or use the arrows; **Reset position** puts it back. Tempo marks are
 among the settings of a measure, instrument names in the **Page** tab.
+**Alt+←** and **Alt+→** move the end of a selected slur or hairpin; with Shift, its
+start.
 
 ## Test
 

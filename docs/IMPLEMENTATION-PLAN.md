@@ -9,7 +9,7 @@ prototype; from phase 2 the editor writes real music.
 | 1 Page | Edit and print pages with text and empty staves | Done in Chrome |
 | 2 One voice | Write and print a melody | Done in Chrome |
 | 3 More voices and signs | Complete piano page | Done in Chrome |
-| 4 Refinement and exchange | MusicXML, direct PDF, better breaks | |
+| 4 Refinement and exchange | MusicXML, direct PDF, better breaks | Block 1 of 3 done |
 | 5 MIDI | From a performance to a score | |
 
 ## Phase 0: foundations
@@ -91,27 +91,28 @@ comparison; they still rise more than those of Verovio when they start low.*
 
 Known limits, left for later phases:
 
-- Notes cannot move from one voice or staff to another (phase 4).
-- Slurs and hairpins do not change their ends: remove them and draw them again.
 - A second voice has no dynamics of its own: marks belong to the staff.
 - Lyrics and fingering cannot be moved by hand.
 - Saving always downloads a new file.
 
 ## Phase 4: refinement and exchange
 
-Not started. The blocks and the notes below are a proposal.
+The owner confirmed the order of the blocks. A review of where all the graphic
+elements are placed follows once the features are in.
 
-Block 1, editing:
+Block 1, editing, done in Chrome:
 
-- [ ] Copy, cut and paste notes, within a voice and between staves
-- [ ] Transposition by interval and by octave, with or without the key
-- [ ] Notes moved to the other voice or to the staff above or below
-- [ ] Ends of slurs and hairpins moved with the keyboard
+- [x] Copy, cut and paste notes, within a voice and between staves
+- [x] Transposition by interval and by octave, with or without the key
+- [x] Notes moved to the other voice or to the staff above or below
+- [x] Ends of slurs and hairpins moved with the keyboard
 
-*Notes.* `enterEvent` in `notes.js` already keeps measures full, handles tuplets and
-splits notes at barlines: pasting should go through the same code. Signs and
-lyrics attached to the notes go along. The clipboard holds a small document fragment as JSON text, so it also
-works between tabs. Block 1 comes first because every longer piece needs it.
+Known limits:
+
+- Copying leaves out tempo marks, barlines and changes of key or time.
+- Notes that go to another voice or staff cannot replace notes of other lengths.
+- Slurs and hairpins cannot join two staves.
+- Selected notes are transposed without a change of key signature.
 
 Block 2, form and breaks:
 
