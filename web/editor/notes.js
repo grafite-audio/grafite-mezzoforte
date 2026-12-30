@@ -18,7 +18,7 @@ const LOWEST = diatonic({step: "A", octave: 0}), HIGHEST = diatonic({step: "C", 
 
 // Collects operations and applies them to a copy, so that later steps see
 // the result of earlier ones.
-class Draft {
+export class Draft {
   operations = [];
   #ids = new Map();
   constructor(document) { this.document = document; }
@@ -33,11 +33,11 @@ class Draft {
   }
 }
 
-function checkRange(number) {
+export function checkRange(number) {
   if (number < LOWEST || number > HIGHEST) throw new Error("the note would leave the range of a piano");
 }
 
-const contextOf = (document, id) => measureContexts(document).find(context => context.id === id);
+export const contextOf = (document, id) => measureContexts(document).find(context => context.id === id);
 
 const trackOf = ({staff, voice = 1}) => ({staff, voice});
 const VOICES = [1, 2];
@@ -66,7 +66,7 @@ export const eventIds = (document, ids) =>
 export const eventsAt = (document, context, {staff, voice = 1}) =>
   timeline(voiceFinder(document)(context.id, staff, voice)?.events ?? [], context.length);
 
-function fill(draft, start, end, time) {
+export function fill(draft, start, end, time) {
   if (compare(start, end) >= 0) return [];
   const durations = restDurations(start, end, time);
   if (!durations) throw new Error("the measure has an unfinished tuplet");
@@ -87,7 +87,7 @@ const removeSpans = (draft, gone) => draft.apply(...draft.document.spans.filter(
 
 // Replaces the events of one track in one measure, and keeps the rest of the
 // document consistent.
-function writeEvents(draft, context, track, events) {
+export function writeEvents(draft, context, track, events) {
   const voice = voiceFinder(draft.document)(context.id, track.staff, track.voice);
   let items = timeline(events, context.length);
   // Rests that stick out of the measure disappear.
@@ -108,7 +108,7 @@ function writeEvents(draft, context, track, events) {
     value: {id: draft.newId("v"), measure: context.id, ...track, events: kept}});
 }
 
-function appendMeasure(draft) {
+export function appendMeasure(draft) {
   const first = !draft.document.measures.length;
   const id = draft.newId("m");
   draft.apply({op: "insert", path: ["measures"], value: {id, ...(first && {time: [4, 4], key: 0})}});
@@ -122,7 +122,29 @@ export const durationName = ([n, d]) => {
   return ["", "dotted ", "double-dotted ", "triple-dotted "][dots] + name;
 };
 
+// Tuplet names that no event uses yet.
+export function tupletNames(document) {
+  const used = new Set(document.voices.flatMap(({events}) => events.map(item => item.tuplet)));
+  let number = 0;
+  return () => { do number++; while (used.has(`u${number}`)); return `u${number}`; };
+}
+
 const contains = (unit, onset) => compare(unit.onset, onset) <= 0 && compare(onset, unit.end) < 0;
+
+const split = (list, from, to) => [list.filter(item => compare(item.end, from) <= 0), list.filter(item => compare(item.onset, to) >= 0)];
+const eventsOf = units => units.flatMap(unit => unit.items.map(item => item.event));
+
+// Puts events that last from `start` to `end` in a measure, replacing what is
+// there. A tuplet that is touched goes as a whole.
+export function splice(draft, context, track, start, end, events) {
+  const items = eventsAt(draft.document, context, track);
+  const written = contentEnd(items);
+  const limit = compare(written, context.length) > 0 ? written : context.length;
+  const [before, after] = split(timeUnits(items), start, end);
+  writeEvents(draft, context, track, [
+    ...eventsOf(before), ...fill(draft, before.at(-1)?.end ?? ZERO, start, context.time), ...events,
+    ...fill(draft, end, after[0]?.onset ?? limit, context.time), ...eventsOf(after)]);
+}
 
 // Puts one event at a place, replacing what is there. `dur` is the written
 // value. Inside a tuplet the event joins it; elsewhere a tuplet that is
@@ -133,8 +155,6 @@ function put(draft, context, track, onset, dur, make) {
   const inside = units.find(unit => unit.tuplet && contains(unit, onset));
   const refuse = where => { throw new Error(`a ${durationName(dur)} does not fit in the rest of the ${where}`); };
   let event, end;
-  const split = (list, from, to) => [list.filter(item => compare(item.end, from) <= 0), list.filter(item => compare(item.onset, to) >= 0)];
-  const eventsOf = list => list.flatMap(unit => unit.items.map(item => item.event));
   if (inside) {
     const {tuplet, ratio, items: [{event: {count}}]} = inside;
     end = add(onset, multiply(dur, ratio));
@@ -154,16 +174,13 @@ function put(draft, context, track, onset, dur, make) {
     if (compare(end, limit) > 0) refuse("measure");
     const {tuplet: _, ratio: __, count: ___, ...plain} = make(items);
     event = plain;
-    const [before, after] = split(units, onset, end);
-    writeEvents(draft, context, track, [
-      ...eventsOf(before), ...fill(draft, before.at(-1)?.end ?? ZERO, onset, context.time), event,
-      ...fill(draft, end, after[0]?.onset ?? limit, context.time), ...eventsOf(after)]);
+    splice(draft, context, track, onset, end, [event]);
   }
   return {event, end};
 }
 
 // The place that follows a point of a measure.
-function placeAfter(document, context, track, end) {
+export function placeAfter(document, context, track, end) {
   if (compare(end, context.length) < 0) return {measure: context.id, ...track, onset: end};
   return {measure: document.measures[context.index + 1]?.id ?? null, ...track, onset: ZERO};
 }
@@ -183,11 +200,9 @@ function startTuplet(draft, context, track, onset, base, [count, normal]) {
   if (compare(value, total) !== 0) throw new Error("this tuplet has no simple length");
   const {event} = put(draft, context, track, onset, total, () => ({id: draft.newId("e"), dur: total, rest: true}));
   const voice = voiceFinder(draft.document)(context.id, track.staff, track.voice);
-  const used = new Set(draft.document.voices.flatMap(({events}) => events.map(item => item.tuplet)));
-  let number = 1;
-  while (used.has(`u${number}`)) number++;
+  const tuplet = tupletNames(draft.document)();
   const rests = Array.from({length: count}, () => ({id: draft.newId("e"), dur: base, rest: true,
-    tuplet: `u${number}`, ratio: fraction(normal, count), count}));
+    tuplet, ratio: fraction(normal, count), count}));
   // A silent measure stores nothing, not even the rest that was just written.
   const events = voice ? voice.events.flatMap(item => item.id === event.id ? rests : [item])
     : [...fill(draft, ZERO, onset, context.time), ...rests, ...fill(draft, add(onset, total), context.length, context.time)];
@@ -330,7 +345,7 @@ export function deleteEvents(document, ids) {
 }
 
 // The notes named by event ids or by their own ids.
-function notesOf(document, ids) {
+export function notesOf(document, ids) {
   const wanted = new Set(ids);
   return document.voices.flatMap(voice => voice.events.flatMap(event =>
     (event.notes ?? []).filter(note => wanted.has(event.id) || wanted.has(note.id)).map(note => ({note, voice, event,
@@ -338,7 +353,7 @@ function notesOf(document, ids) {
 }
 
 // Refuses changes that would put two notes of a chord on the same line.
-function checkChords(document, operations) {
+export function checkChords(document, operations) {
   const after = applyOperations(document, operations);
   for (const {events} of after.voices)
     for (const {notes = []} of events)

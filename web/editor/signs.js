@@ -124,6 +124,20 @@ export const setSide = (document, id, side) => {
   return setOrRemove(document, [...path, "side"], side, value.side !== undefined);
 };
 
+// Moves one end of a slur or hairpin, "from" or "to", to the next (1) or
+// previous (-1) note of its voice.
+export function moveSpanEnd(document, id, end, step) {
+  const {value, path} = findSign(document, id);
+  const eventOf = name => locate(document, name).event.id;
+  const next = neighbour(document, value[end], step, event => event.notes);
+  if (!next) throw new Error("there are no more notes on that side");
+  const from = end === "from" ? next : eventOf(value.from), to = end === "to" ? next : eventOf(value.to);
+  if (from === to) throw new Error("a slur or hairpin needs two notes");
+  if (document.spans.some(span => span.id !== id && span.type === value.type && span.from === from && span.to === to))
+    throw new Error("these notes are already joined");
+  return [{op: "set", path: [...path, end], value: next}];
+}
+
 // ---- Marks ----
 
 function insertMark(document, mark) {
