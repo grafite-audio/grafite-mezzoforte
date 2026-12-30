@@ -123,7 +123,8 @@ export function parseFragment(text) {
 
 // Writes a fragment from a place on. Music of a single voice goes to the voice
 // of the place, if it has one; otherwise each voice keeps its number. Returns
-// the operations, the ids of the new notes and the place that follows.
+// the operations, the ids of the new notes, the place that follows, and the
+// first and last new id for each old one.
 export function pasteNotes(document, place, fragment) {
   const {length, tracks} = fragment;
   const staves = staffList(document).map(staff => staff.id);
@@ -202,10 +203,15 @@ export function pasteNotes(document, place, fragment) {
       if (event.rest) {
         // Only a staff with two voices has rests that are hidden.
         const {hidden, ...rest} = event;
-        for (const {i, onset, end} of cuts) if (cuts.length === 1) parts[i].push({onset, end, events: [renamed({...rest, ...(hidden && shared && {hidden})})]});
-        continue;    // a rest over a barline is filled in below
+        const unseen = hidden && shared && {hidden};
+        for (const {i, onset, end} of cuts) {
+          const {context, shift} = stretches[i];
+          if (cuts.length === 1) parts[i].push({onset, end, events: [renamed({...rest, ...unseen})]});
+          else parts[i].push({onset, end, events: fill(draft, add(onset, shift), add(end, shift), context.time).map(item => ({...item, ...unseen}))});
+        }
+        continue;
       }
-      const lengths = cuts.map(({onset, end}) => cuts.length === 1 ? [event.dur] : noteDurations(subtract(end, onset)));
+      const lengths = cuts.map(({onset, end}) => noteDurations(subtract(end, onset)));
       if (lengths.includes(null)) throw new Error("a note cannot be divided at the barline there");
       const made = pieces(event, lengths.flat());
       cuts.forEach(({i, onset, end}, k) => parts[i].push({onset, end, events: made.splice(0, lengths[k].length)}));
@@ -238,5 +244,5 @@ export function pasteNotes(document, place, fragment) {
     insert("marks", value);
   }
   const {context, to, shift} = stretches.at(-1);
-  return {operations: draft.operations, ids, next: placeAfter(draft.document, context, {staff: place.staff, voice: place.voice ?? 1}, add(to, shift))};
+  return {operations: draft.operations, ids, heads, tails, next: placeAfter(draft.document, context, {staff: place.staff, voice: place.voice ?? 1}, add(to, shift))};
 }

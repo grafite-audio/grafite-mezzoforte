@@ -1,67 +1,144 @@
 // Breaks the music into systems and draws each one. Lengths are staff spaces
 // and each staff has its own y, from its top line.
 import font from "../../data/music-font.js";
-import {group, text} from "../scene.js";
+import {glyph, group, text} from "../scene.js";
 import {textAscent, textWidth} from "../text-metrics.js";
 import {interpret} from "./interpret.js";
-import {boxOfAll, drawClef, drawEvents, drawKey, drawTie, drawTime, drawTuplets, lineY, tieGoesUp} from "./shapes.js";
+import {boxOfAll, drawClef, drawEvents, drawKey, drawTie, drawTime, drawTuplets, lineY, SMALL_CLEF, tieGoesUp} from "./shapes.js";
 import {planMeasureRest} from "./cells.js";
 import {drawMarks, markSpacing} from "./marks.js";
 import {baseDuration, forceFor, planMeasure, stretched} from "./spacing.js";
 
 const {defaults} = font;
 const THIN = defaults.thinBarlineThickness, THICK = defaults.thickBarlineThickness;
+// Strokes as [offset, thickness], and where the dots of a repeat go.
+const APART = defaults.thinThickBarlineSeparation, DOTS = font.glyphs.repeatDots.advance + defaults.repeatBarlineDotSeparation;
 const BARLINES = {
-  single: [[0, THIN]],
-  double: [[0, THIN], [THIN + defaults.barlineSeparation, THIN]],
-  final: [[0, THIN], [THIN + defaults.thinThickBarlineSeparation, THICK]],
+  single: {strokes: [[0, THIN]]},
+  double: {strokes: [[0, THIN], [THIN + defaults.barlineSeparation, THIN]]},
+  final: {strokes: [[0, THIN], [THIN + APART, THICK]]},
+  repeatEnd: {strokes: [[DOTS, THIN], [DOTS + THIN + APART, THICK]], dots: [0]},
+  repeatStart: {strokes: [[0, THICK], [THICK + APART, THIN]], dots: [THICK + APART + THIN + defaults.repeatBarlineDotSeparation]},
+  repeatBoth: {strokes: [[DOTS, THIN], [DOTS + THIN + APART, THICK], [DOTS + THIN + APART * 2 + THICK, THIN]],
+    dots: [0, DOTS + THIN * 2 + APART * 2 + THICK + defaults.repeatBarlineDotSeparation]},
 };
-const barlineWidth = kind => BARLINES[kind].at(-1)[0] + BARLINES[kind].at(-1)[1];
+function drawBarline(kind, x = 0) {
+  const {strokes, dots = []} = BARLINES[kind];
+  return {barlines: strokes.map(([offset, thickness]) => ({x: x + offset + thickness / 2, thickness})),
+    items: dots.map(offset => glyph("repeatDots", x + offset, 4, 1, {role: "repeat"})),
+    width: Math.max(...strokes.map(([offset, thickness]) => offset + thickness), ...dots.map(offset => offset + font.glyphs.repeatDots.advance))};
+}
 const CLEF_INDENT = 1, SIGN_GAP = 0.9;
-const TIGHTEST = 0.95;      // force at which one more measure is still accepted
+const BEFORE_CHANGE = 0.45;  // between a clef that changes and the barline
+const TIGHTEST = 0.95;      // the least force that a system of several measures accepts
 const LAST_FILL = 0.7;      // a last system fuller than this reaches the margin
 const NUMBER_SIZE = 2;
 const SILENCE = {id: undefined, notes: [], base: [1, 1], dots: 0, measureRest: true, onset: [0, 1]};
 const TIE_ROOM = 1.3;       // before a note tied to the previous system
 
-// Clef, key and time before the notes: at the start of a system, or in the
-// middle of one where something changes.
-function drawSigns(measure, staves, atStart) {
-  const rows = staves.map(() => []);
-  let x = 0;
-  const column = (gap, draw) => {
-    const results = staves.map((staff, i) => draw(staff, x + gap, i));
-    const width = Math.max(...results.map(result => result.width));
+// Signs in columns, one after the other on all staves. draw(row, x) gives the
+// items of one staff and their width.
+function signColumns(rows) {
+  const result = {rows: Array.from({length: rows}, () => []), barlines: [], width: 0};
+  return {result, column(gap, draw) {
+    const drawn = result.rows.map((_, i) => draw(i, result.width + gap));
+    const width = Math.max(...drawn.map(item => item.width));
     if (!width) return;
-    results.forEach((result, i) => rows[i].push(...result.items));
-    x += gap + width;
-  };
-  if (atStart) column(CLEF_INDENT, (staff, at) => drawClef(staff.clef, at));
-  if (atStart ? measure.key : measure.showKey)
-    column(SIGN_GAP, (staff, at) => drawKey(measure.key, measure.previousKey, staff.clef, at));
-  if (measure.showTime) column(SIGN_GAP, (_, at) => drawTime(measure.time, at));
-  return {rows, width: x};
+    drawn.forEach((item, i) => result.rows[i].push(...item.items));
+    result.width += gap + width;
+  }};
 }
 
-// Fills one system at a time.
-function breakSystems(measures, widthOf) {
-  const systems = [];
-  let current = null;
-  for (const measure of measures) {
-    const extra = measure.lead + measure.barWidth;
-    if (current) {
-      const springs = [...current.springs, ...measure.springs];
-      const fixed = current.fixed + measure.signs.width + extra;
-      if (fixed + stretched(springs, TIGHTEST) <= widthOf(systems.length - 1)) {
-        Object.assign(current, {springs, fixed});
-        current.measures.push(measure);
-        continue;
-      }
-    }
-    current = {measures: [measure], springs: measure.springs, fixed: measure.startSigns.width + extra};
-    systems.push(current);
+// What stands before the notes: at the start of a system, or in the middle of
+// one where something changes. A repeat that starts after new signatures, or
+// at the start of a system, follows them.
+function drawSigns(measure, atStart) {
+  const {result, column} = signColumns(measure.staves.length);
+  const {clefs} = measure;
+  if (atStart) column(CLEF_INDENT, (i, x) => drawClef(clefs[i].start, x));
+  if (atStart ? measure.key : measure.showKey)
+    column(SIGN_GAP, (i, x) => drawKey(measure.key, measure.previousKey, clefs[i].start, x));
+  if (measure.showTime) column(SIGN_GAP, (_, x) => drawTime(measure.time, x));
+  if (measure.measure.repeatStart && (atStart || result.width)) {
+    const bar = drawBarline("repeatStart", result.width + SIGN_GAP);
+    result.barlines.push(...bar.barlines);
+    column(SIGN_GAP, () => ({items: bar.items, width: bar.width}));
   }
-  return systems;
+  return result;
+}
+
+// Clefs that change with the next measure, before the barline.
+function drawNextClefs({clefs}) {
+  const {result, column} = signColumns(clefs.length);
+  column(0, i => clefs[i].next ? drawClef(clefs[i].next, 0, SMALL_CLEF) : {items: [], width: 0});
+  if (result.width) result.width += BEFORE_CHANGE;
+  return result;
+}
+
+// At the end of a system, the signatures that change with the next one.
+function drawWarning(measure, next) {
+  const {result, column} = signColumns(measure.staves.length);
+  if (!next || measure.measure.barline === "final") return result;
+  if (next.showKey) column(SIGN_GAP, (i, x) => drawKey(next.key, next.previousKey, next.clefs[i].start, x));
+  if (next.showTime) column(SIGN_GAP, (_, x) => drawTime(next.time, x));
+  return result;
+}
+
+// The barline after a measure: `inside` a system, where a repeat that starts
+// may join it, and at its `end`.
+function planBarlines({measure}, next) {
+  const plain = measure.barline ?? (next ? "single" : "final");
+  const joined = next?.measure.repeatStart && !next.showKey && !next.showTime;
+  return {
+    inside: drawBarline(measure.repeatEnd ? joined ? "repeatBoth" : "repeatEnd" : joined ? "repeatStart" : plain),
+    end: drawBarline(measure.repeatEnd ? "repeatEnd" : plain),
+  };
+}
+
+// Chooses the breaks that suit the whole piece: the shortest path over the
+// places where a system may end. A system costs more the further its springs
+// are from their natural force; a last one costs more the emptier it is.
+const FORCES = [TIGHTEST, 1, 1.1, 1.25, 1.5, 1.8, 2.2, 3, 4, 6];
+const TOO_WIDE = 1e6;
+function breakSystems(measures, widthOf) {
+  // Widths of the springs up to each measure, for each of some forces.
+  const sums = FORCES.map(force => {
+    let total = 0;
+    return [0, ...measures.map(({springs}) => total += stretched(springs, force))];
+  });
+  const cost = (from, to, room) => {
+    const width = i => sums[i][to + 1] - sums[i][from];
+    if (width(0) > room) return null;
+    if (to === measures.length - 1 && width(1) < room * LAST_FILL) return 3 * (LAST_FILL - width(1) / room) ** 2;
+    let i = 1;
+    while (i < FORCES.length - 1 && width(i) < room) i++;
+    const [low, high] = [width(i - 1), width(i)];
+    const force = high > low ? FORCES[i - 1] + (FORCES[i] - FORCES[i - 1]) * (room - low) / (high - low) : 1;
+    return force < 1 ? ((1 - force) * 4) ** 2 : (force - 1) ** 2;
+  };
+  // best[n]: the cheapest way to break the first n measures.
+  const best = [{cost: 0}, ...measures.map(() => ({cost: Infinity}))];
+  measures.forEach((first, from) => {
+    let fixed = first.startSigns.width;
+    for (let to = from; to < measures.length; to++) {
+      const measure = measures[to];
+      if (to > from) fixed += measures[to - 1].bars.inside.width + measure.signs.width;
+      fixed += measure.lead + measure.nextClefs.width;
+      const room = widthOf(from ? 1 : 0) - fixed;
+      if (to > from && sums[0][to + 1] - sums[0][from] > room) break;
+      const total = best[from].cost + (cost(from, to, room - measure.bars.end.width - measure.warning.width) ?? (to === from ? TOO_WIDE : Infinity));
+      if (total < best[to + 1].cost) best[to + 1] = {cost: total, from};
+      if (measure.measure.break) break;
+    }
+  });
+  const systems = [];
+  for (let end = measures.length; end > 0; end = best[end].from) systems.unshift(measures.slice(best[end].from, end));
+  return systems.map((list, i) => {
+    const last = list.at(-1);
+    return {measures: list, springs: list.flatMap(measure => measure.springs), newPage: i > 0 && systems[i - 1].at(-1).measure.break === "page",
+      fixed: list.reduce((total, measure) => total + measure.lead + measure.nextClefs.width, 0) + list[0].startSigns.width +
+        list.slice(1).reduce((total, measure, k) => total + measure.signs.width + list[k].bars.inside.width, 0) + last.bars.end.width + last.warning.width};
+  });
 }
 
 // Ties whose two notes are in the system, and the halves of those that
@@ -88,12 +165,16 @@ function drawSystem(system, staves, {ties, ...around}, width, isFirst, isLast) {
   if (force === null) squeeze = Math.max(0, available) / stretched(system.springs, 0);
   else if (isLast && natural < available * LAST_FILL) force = 1;
   const rows = staves.map(() => []);       // music of each staff
+  const put = (drawn, at) => {
+    drawn.rows.forEach((items, i) => rows[i].push(...items.map(item => ({...item, x: item.x + at}))));
+    barlines.push(...drawn.barlines.map(bar => ({...bar, x: bar.x + at})));
+  };
   const barlines = [], slots = [];
   const heads = new Map(), events = new Map(), measures = [];
   let x = 0, musicStart = 0;
   system.measures.forEach((measure, order) => {
     const signs = order ? measure.signs : measure.startSigns;
-    signs.rows.forEach((items, i) => rows[i].push(...items.map(item => ({...item, x: item.x + x}))));
+    put(signs, x);
     const start = x;
     x += signs.width;
     const contentStart = x;
@@ -115,6 +196,7 @@ function drawSystem(system, staves, {ties, ...around}, width, isFirst, isLast) {
         placed.push({event, plan, x: (contentStart + x - plan.right) / 2});
       }
       const drawn = drawEvents(placed);
+      rows[i].push(...measure.cells[i].flatMap(({clef, column}) => clef ? drawClef(clef.clef, xs[column] + clef.x, SMALL_CLEF).items : []));
       rows[i].push(...drawn);
       const drawings = new Map(drawn.filter(item => item.id).map(item => [item.id, item]));
       for (const item of placed)
@@ -131,16 +213,23 @@ function drawSystem(system, staves, {ties, ...around}, width, isFirst, isLast) {
         content: contentStart, status: staff.status,
         events: placed.filter(({event}) => event.id).map(({event, x: at}) => ({id: event.id, voice: event.voice, onset: event.onset, x: at})),
         // Where each moment of the measure falls, for the insertion point.
-        columns: measure.columns.map((onset, column) => ({onset, x: xs[column]}))});
+        columns: measure.columns.map((onset, column) => ({onset, x: xs[column]})), ...(measure.measure.break && {break: measure.measure.break})});
     });
-    measures.push({id: measure.id, length: measure.length, start, content: contentStart, end: x,
-      columns: measure.columns.map((onset, column) => ({onset, x: xs[column]}))});
-    barlines.push(...BARLINES[measure.barline].map(([offset, thickness]) => ({x: x + offset + thickness / 2, thickness})));
-    x += measure.barWidth;
+    put(measure.nextClefs, x);
+    const end = x;
+    x += measure.nextClefs.width;
+    const isEnd = order === system.measures.length - 1, bar = isEnd ? measure.bars.end : measure.bars.inside;
+    measures.push({id: measure.id, length: measure.length, start, content: contentStart, end, bar: x,
+      columns: measure.columns.map((onset, column) => ({onset, x: xs[column]})), ending: measure.ending, times: measure.measure.repeatEnd ?? 0});
+    put({...bar, rows: rows.map(() => bar.items)}, x);
+    x += bar.width;
   });
-  drawTies(ties, heads, rows, musicStart, x - system.measures.at(-1).barWidth);
+  const {end: musicEnd} = measures.at(-1);
+  put(system.measures.at(-1).warning, x);
+  x += system.measures.at(-1).warning.width;
+  drawTies(ties, heads, rows, musicStart, musicEnd);
   const [first] = system.measures, last = system.measures.at(-1);
-  const {out: above, slurs, skylines} = drawMarks({events, measures, start: musicStart, end: x - last.barWidth,
+  const {out: above, slurs, skylines} = drawMarks({events, measures, start: musicStart, end: musicEnd,
     from: {measure: first.index, onset: [0, 1]}, to: {measure: last.index, onset: last.length}}, rows, around, staves, around.continuing);
   slurs.forEach((items, i) => rows[i].push(...items));
   if (!isFirst) {
@@ -154,7 +243,7 @@ function drawSystem(system, staves, {ties, ...around}, width, isFirst, isLast) {
     const [, y, , height] = boxOfAll([...items, ...above[i], {box: [0, 0, 1, 4]}]);
     return {up: Math.max(0, -y), down: Math.max(0, y + height - 4)};
   });
-  return {width: x, rows, above, barlines, slots, reach, fits: force !== null};
+  return {width: x, rows, above, barlines, slots, reach, fits: force !== null, newPage: system.newPage};
 }
 
 // What drawMarks needs to know about the whole piece.
@@ -182,14 +271,19 @@ export function layoutSystems(document, width, indents = [0, 0]) {
   const {staves, measures, ties, warnings} = interpret(document);
   const base = baseDuration(measures);
   const tied = new Set(ties.map(tie => tie.to));
+  const sameEnding = (a, b) => Boolean(a && b) && String(a.measure.ending) === String(b.measure.ending);
   const planned = measures.map((measure, i) => {
+    const next = measures[i + 1], {ending} = measure.measure;
     const continues = measure.staves.some(staff => staff.voices.some(({events: [event]}) => event?.notes.some(note => tied.has(note.id))));
-    const startSigns = drawSigns(measure, staves, true);
+    const startSigns = drawSigns(measure, true);
     if (continues) startSigns.width += TIE_ROOM;
-    const barline = measure.measure.barline ?? (i === measures.length - 1 ? "final" : "single");
     const marks = (document.marks ?? []).filter(mark => mark.measure === measure.id);
-    return {...measure, ...planMeasure(measure, base, markSpacing(measure, staves, marks)), barline, barWidth: barlineWidth(barline),
-      startSigns, signs: drawSigns(measure, staves, false)};
+    return {...measure, ...planMeasure(measure, base, markSpacing(measure, staves, marks)), bars: planBarlines(measure, next),
+      startSigns, signs: drawSigns(measure, false), nextClefs: drawNextClefs(measure), warning: drawWarning(measure, next),
+      // An ending is a run of measures with the same numbers. It closes with a
+      // hook where the music goes back or stops.
+      ending: ending ? {numbers: ending, starts: !sameEnding(measures[i - 1], measure), stops: !sameEnding(measure, next),
+        closed: Boolean(measure.measure.repeatEnd || !next || (measure.measure.barline ?? "single") !== "single")} : null};
   });
   const widthOf = i => width - indents[Math.min(i, 1)];
   const systems = breakSystems(planned, widthOf);

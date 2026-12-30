@@ -3,7 +3,7 @@
 import {isFraction, multiply, notated, compare} from "./fraction.js";
 
 export const FORMAT = "grafite.mezzoforte";
-export const VERSION = 1;
+export const VERSION = 2;
 
 export const PAGE_SIZES = {
   A3: [297, 420], A4: [210, 297], A5: [148, 210], Letter: [215.9, 279.4],
@@ -12,6 +12,7 @@ export const PAGE_SIZES = {
 export const SYSTEM_LAYERS = ["background", "staves", "music", "annotations", "text"];
 export const MUSIC_LAYERS = ["staves", "music", "annotations"];
 export const CLEFS = ["G2", "F4", "C3", "C4", "percussion"];
+export const BREAKS = ["system", "page"];
 export const ARTICULATIONS = ["staccato", "tenuto", "accent", "marcato", "fermata"];
 export const MARK_TYPES = ["dynamic", "direction", "chord", "tempo"];
 export const TEXT_ROLES = ["title", "subtitle", "composer", "lyricist", "copyright", "free"];
@@ -200,7 +201,27 @@ export function validateDocument(doc) {
     if (measure.key !== undefined)
       check(Number.isInteger(measure.key) && Math.abs(measure.key) <= 7, `${path}.key`,
         "must be between -7 (flats) and 7 (sharps)");
+    check([undefined, true, false].includes(measure.repeatStart), `${path}.repeatStart`, "must be true or false");
+    check(measure.repeatEnd === undefined || (Number.isInteger(measure.repeatEnd) && measure.repeatEnd >= 2 && measure.repeatEnd <= 99),
+      `${path}.repeatEnd`, "must be between 2 and 99 times");
+    const {ending} = measure;
+    check(ending === undefined || (Array.isArray(ending) && ending.length > 0 && ending.every((value, at) =>
+      Number.isInteger(value) && value >= 1 && value <= 99 && (at === 0 || value > ending[at - 1]))), `${path}.ending`,
+      "must list numbers from 1 to 99 in order");
+    check(measure.break === undefined || BREAKS.includes(measure.break), `${path}.break`, 'must be "system" or "page"');
   });
+
+  const places = new Set();
+  for (const [change, path] of doc.clefs === undefined ? [] : objects(doc.clefs, "clefs")) {
+    check(typeof change.id === "string", path, "needs an id");
+    check(measureIds.has(change.measure), `${path}.measure`, "unknown measure");
+    check(staffIds.has(change.staff), `${path}.staff`, "unknown staff");
+    check(CLEFS.includes(change.clef), `${path}.clef`, "unknown clef");
+    if (!check(isFraction(change.onset) && compare(change.onset, [0, 1]) >= 0, `${path}.onset`, "must be a reduced fraction, zero or more")) continue;
+    const place = JSON.stringify([change.measure, change.staff, change.onset]);
+    check(!places.has(place), path, "there is already a clef at this moment");
+    places.add(place);
+  }
 
   const spanTargets = new Set();
   const tuplets = new Set();
@@ -309,7 +330,11 @@ export class DocumentError extends Error {
 }
 
 // MIGRATIONS[n] turns a version n document into version n + 1.
-const MIGRATIONS = {};
+const MIGRATIONS = {
+  // Version 2 adds repeats, endings, clef changes and breaks. Older code would
+  // ignore them, so the number changed; the old fields did not.
+  1: doc => ({...doc, version: 2}),
+};
 
 export function parseDocument(text) {
   let doc;

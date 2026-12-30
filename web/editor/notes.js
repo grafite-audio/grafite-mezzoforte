@@ -9,7 +9,7 @@
 // second shows nothing.
 import {nextId} from "../model/document.js";
 import {add, compare, fraction, multiply, notated, subtract} from "../model/fraction.js";
-import {contentEnd, diatonic, fromDiatonic, impliedAlter, keyAlter, measureContexts, noteAtPosition, noteDurations,
+import {clefFinder, contentEnd, diatonic, fromDiatonic, impliedAlter, keyAlter, measureContexts, noteAtPosition, noteDurations,
   restDurations, staffList, timeline, timeUnits, voiceFinder} from "../model/music.js";
 import {applyOperations} from "../model/operations.js";
 
@@ -40,7 +40,7 @@ export function checkRange(number) {
 export const contextOf = (document, id) => measureContexts(document).find(context => context.id === id);
 
 const trackOf = ({staff, voice = 1}) => ({staff, voice});
-const VOICES = [1, 2];
+export const VOICES = [1, 2];
 export const tracksOf = document => staffList(document).flatMap(({id}) => VOICES.map(voice => ({staff: id, voice})));
 
 // Where an event is: its voice, measure and place in time. The id may also be
@@ -82,7 +82,7 @@ function fillTuplet(draft, unit, start, end) {
 
 // Slurs and ties need notes: they go when a note does.
 const noteIds = events => events.filter(event => event.notes).flatMap(event => [event.id, ...event.notes.map(note => note.id)]);
-const removeSpans = (draft, gone) => draft.apply(...draft.document.spans.filter(span => gone.has(span.from) || gone.has(span.to))
+export const removeSpans = (draft, gone) => draft.apply(...draft.document.spans.filter(span => gone.has(span.from) || gone.has(span.to))
   .map(span => ({op: "remove", path: ["spans", "#" + span.id]})));
 
 // Replaces the events of one track in one measure, and keeps the rest of the
@@ -387,7 +387,7 @@ export function setAlter(document, ids, alter) {
 // The octave that brings a letter nearest to the previous note of the voice. At
 // the start it is near the middle of the staff, or lower for a second voice.
 export function nearestPitch(document, place, step) {
-  const clef = staffList(document).find(staff => staff.id === place.staff).clef;
+  const clef = clefFinder(document).at(place.measure, place.staff, place.onset);
   const contexts = measureContexts(document);
   let from = place.measure === null ? contexts.length - 1 : contexts.findIndex(context => context.id === place.measure);
   let reference = null, limit = place.measure === null ? null : place.onset;
@@ -442,105 +442,4 @@ export function eventBefore(document, place) {
   const context = contextOf(document, before.measure);
   const item = eventsAt(document, context, before).find(unit => contains(unit, before.onset));
   return {place: before, id: item?.event.id ?? null, sounds: Boolean(item?.event.notes)};
-}
-
-// ---- Measures ----
-
-export function addMeasures(document, count) {
-  const draft = new Draft(document);
-  for (let i = 0; i < count; i++) appendMeasure(draft);
-  return draft.operations;
-}
-
-const measurePath = (id, ...rest) => ["measures", "#" + id, ...rest];
-const setField = (id, field, value) => ({op: "set", path: measurePath(id, field), value});
-
-// Measures whose length follows the given one: up to the next time signature.
-function ruledBy(document, id) {
-  const contexts = measureContexts(document);
-  const from = contexts.findIndex(context => context.id === id);
-  const next = contexts.findIndex(({measure}, i) => i > from && measure.time);
-  return contexts.slice(from, next < 0 ? undefined : next);
-}
-
-// Fills measures that became too short. Longer ones stay as they are and are
-// shown as overfull: only the user can decide what to cut.
-function refill(draft, id) {
-  for (const context of ruledBy(draft.document, id))
-    for (const track of tracksOf(draft.document)) {
-      const items = eventsAt(draft.document, context, track);
-      if (items.length && !items.some(({event}) => event.rest === "measure"))
-        writeEvents(draft, context, track, [...items.map(item => item.event),
-          ...fill(draft, contentEnd(items), context.length, context.time)]);
-    }
-}
-
-export function setTime(document, id, time) {
-  const draft = new Draft(document);
-  draft.apply(setField(id, "time", time));
-  refill(draft, id);
-  return draft.operations;
-}
-
-export const setKey = (id, key) => [setField(id, "key", key)];
-export const setBarline = (document, id, barline) => barline !== "auto" ? [setField(id, "barline", barline)]
-  : contextOf(document, id).measure.barline === undefined ? [] : [{op: "remove", path: measurePath(id, "barline")}];
-
-// A measure may be shorter or longer than its time signature, as a pickup is.
-export function setLength(document, id, length) {
-  const draft = new Draft(document);
-  const {measure} = contextOf(document, id);
-  if (length) draft.apply(setField(id, "length", length));
-  else if (measure.length) draft.apply({op: "remove", path: measurePath(id, "length")});
-  refill(draft, id);
-  return draft.operations;
-}
-
-export function insertMeasure(document, before) {
-  const draft = new Draft(document);
-  const {measure, index} = contextOf(document, before);
-  const value = {id: draft.newId("m")};
-  // A new first measure takes over the signatures.
-  if (index === 0) {
-    value.time = measure.time;
-    if (measure.key !== undefined) value.key = measure.key;
-  }
-  draft.apply({op: "insert", path: ["measures"], value, before});
-  if (index === 0) for (const field of ["time", "key"])
-    if (measure[field] !== undefined) draft.apply({op: "remove", path: measurePath(before, field)});
-  return draft.operations;
-}
-
-export function deleteMeasure(document, id) {
-  const draft = new Draft(document);
-  const context = contextOf(document, id);
-  const next = document.measures[context.index + 1];
-  for (const voice of document.voices.filter(voice => voice.measure === id)) {
-    removeSpans(draft, new Set(voice.events.flatMap(event => [event.id, ...(event.notes ?? []).map(note => note.id)])));
-    draft.apply({op: "remove", path: ["voices", "#" + voice.id]});
-  }
-  // The following measures keep their time and key.
-  if (next) for (const field of ["time", "key"])
-    if (context.measure[field] !== undefined && next[field] === undefined) draft.apply(setField(next.id, field, context[field]));
-  removeMarks(draft, mark => mark.measure === id);
-  draft.apply({op: "remove", path: measurePath(id)});
-  return draft.operations;
-}
-
-const removeMarks = (draft, test) => draft.apply(...(draft.document.marks ?? []).filter(test)
-  .map(mark => ({op: "remove", path: ["marks", "#" + mark.id]})));
-
-// Empties all the voices of a staff in a measure, and takes away its marks.
-export function clearMeasure(document, id, staff) {
-  const draft = new Draft(document);
-  const context = contextOf(document, id);
-  for (const voice of VOICES)
-    if (eventsAt(document, context, {staff, voice}).length) writeEvents(draft, context, {staff, voice}, []);
-  removeMarks(draft, mark => mark.measure === id && mark.staff === staff && mark.type !== "tempo");
-  return draft.operations;
-}
-
-export function setClef(document, staff, clef) {
-  const {part} = staffList(document).find(({id}) => id === staff);
-  return [{op: "set", path: ["parts", "#" + part.id, "staves", "#" + staff, "clef"], value: clef}];
 }

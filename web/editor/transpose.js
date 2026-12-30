@@ -1,7 +1,7 @@
 // Transposition by an interval, with its written name: up a minor third is two
 // steps and three semitones. No browser access.
 import {compare} from "../model/fraction.js";
-import {diatonic, fromDiatonic, measureContexts, staffList} from "../model/music.js";
+import {clefFinder, diatonic, fromDiatonic, measureContexts} from "../model/music.js";
 import {checkChords, checkRange, eventsAt, notesOf, tracksOf, withTied} from "./notes.js";
 
 // [name, steps, semitones]
@@ -52,13 +52,13 @@ const covers = (document, context, {staff, onset}, chosen) => tracksOf(document)
 // the key signatures of the piece. Chord symbols follow whole events.
 export function transpose(document, ids, {steps, semitones}, {keys = false} = {}) {
   const contexts = new Map(measureContexts(document).map(context => [context.id, context]));
-  const pitched = new Set(staffList(document).filter(staff => staff.clef !== "percussion").map(staff => staff.id));
+  const clefs = clefFinder(document), pitched = ({measure, staff}) => clefs.at(measure, staff) !== "percussion";
   const interval = {steps, semitones};
   const change = keys && ids === null;
   const inMeasure = id => change ? intervalFor(contexts.get(id).key, interval) : interval;
 
   const all = ids ?? document.voices.flatMap(voice => voice.events.map(event => event.id));
-  const found = notesOf(document, withTied(document, all)).filter(({voice}) => pitched.has(voice.staff));
+  const found = notesOf(document, withTied(document, all)).filter(({voice}) => pitched(voice));
   // Tied notes keep the same name, also where the key changes between them.
   const intervals = new Map(found.map(({note, voice}) => [note.id, inMeasure(voice.measure)]));
   const before = new Map(document.spans.filter(span => span.type === "tie").map(span => [span.to, span.from]));
@@ -68,7 +68,7 @@ export function transpose(document, ids, {steps, semitones}, {keys = false} = {}
 
   const chosen = new Set(found.filter(({event}) => event.notes.every(note => intervals.has(note.id))).map(({event}) => event.id));
   for (const mark of document.marks ?? []) {
-    if (mark.type !== "chord" || !pitched.has(mark.staff)) continue;
+    if (mark.type !== "chord" || !pitched(mark)) continue;
     if (ids !== null && !covers(document, contexts.get(mark.measure), mark, chosen)) continue;
     const text = transposeChord(mark.text, inMeasure(mark.measure));
     if (text !== mark.text) operations.push({op: "set", path: ["marks", "#" + mark.id, "text"], value: text});

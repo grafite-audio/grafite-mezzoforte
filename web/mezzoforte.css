@@ -54,6 +54,7 @@ button:disabled, select:disabled, input:disabled { opacity: .5; }
 .overlay .area { stroke: #1f7fd1; stroke-dasharray: 4 3; fill: #1f7fd11a; }
 .overlay .guide { stroke: #d1476f; stroke-width: 1px; }
 .overlay .issue { fill: #d1476f1f; stroke: #d1476f; stroke-dasharray: 3 2; }
+.overlay .break { stroke: #1f7fd1; stroke-width: 1.5px; }
 .overlay .place { fill: #1f7fd114; }
 .overlay .caret { fill: #1f7fd1; }
 .overlay .voice-2 { fill: #2c8a4b; }

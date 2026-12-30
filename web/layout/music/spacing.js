@@ -2,11 +2,13 @@
 // keep their size. Lengths are staff spaces.
 import {compare, subtract} from "../../model/fraction.js";
 import {planCell} from "./cells.js";
+import {drawClef, SMALL_CLEF} from "./shapes.js";
 
 // LilyPond's defaults: the base duration gets 2.4 spaces, each doubling 1.2 more.
 const INCREMENT = 1.2, SHORTEST = 2;
 const CLEARANCE = 0.35;        // between the shapes of neighbouring events
 const BEFORE_BARLINE = 0.8, AFTER_BARLINE = 1;
+const CLEF_GAP = 0.45;         // between a clef and the notes after it
 const EMPTY_IDEAL = 9, EMPTY_MINIMUM = 5;
 
 const toNumber = ([n, d]) => n / d;
@@ -34,11 +36,12 @@ export function baseDuration(measures) {
 }
 
 // Columns hold the events that start together, on all staves.
-// `extra` holds the texts and the moments that marks add, see marks.js.
+// `extra` holds the texts and the moments that marks add, see marks.js. A clef
+// inside the measure belongs to the cell that follows it on its staff.
 export function planMeasure(measure, base, extra = {tracks: [], onsets: []}) {
   const onsets = new Map();
   let end = measure.length;
-  const staves = measure.staves.map(staff => {
+  const staves = measure.staves.map((staff, row) => {
     const cells = new Map();
     for (const event of spaced(staff)) {
       const at = key(event.onset);
@@ -47,7 +50,15 @@ export function planMeasure(measure, base, extra = {tracks: [], onsets: []}) {
       const until = subtract(event.onset, [-event.duration[0], event.duration[1]]);
       if (compare(until, end) > 0) end = until;
     }
-    return [...cells.values()].sort((a, b) => compare(a[0].onset, b[0].onset)).map(events => ({onset: events[0].onset, ...planCell(events)}));
+    const planned = [...cells.values()].map(events => ({onset: events[0].onset, ...planCell(events)}));
+    for (const {onset, clef} of measure.clefs?.[row].inside ?? []) {
+      onsets.set(key(onset), onset);
+      let cell = planned.find(item => compare(item.onset, onset) === 0);
+      if (!cell) planned.push(cell = {onset, plans: [], left: 0, right: 0});
+      cell.left += CLEF_GAP + drawClef(clef, 0, SMALL_CLEF).width;
+      cell.clef = {clef, x: -cell.left};
+    }
+    return planned.sort((a, b) => compare(a.onset, b.onset));
   });
   for (const onset of extra.onsets) onsets.set(key(onset), onset);
   const columns = [...onsets.values()].sort(compare);

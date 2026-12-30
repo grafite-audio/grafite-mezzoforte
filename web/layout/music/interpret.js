@@ -2,7 +2,7 @@
 // accidentals, stem directions and beam groups, but no positions.
 import {add, compare, fraction, notated} from "../../model/fraction.js";
 import {MIDDLE} from "./cells.js";
-import {contentEnd, keyAlter, measureContexts, staffList, staffPosition, timeline, voiceFinder}
+import {clefFinder, contentEnd, keyAlter, measureContexts, staffList, staffPosition, timeline, voiceFinder}
   from "../../model/music.js";
 
 const ACCIDENTALS = {"-2": "accidentalDoubleFlat", "-1": "accidentalFlat", 0: "accidentalNatural",
@@ -79,15 +79,15 @@ function direct(notes) {
 const STATUS = ["incomplete", "complete", "overfull"];
 
 // Interprets the voices of one staff in one measure. With two voices the
-// first has its stems up and the second down.
-function interpretStaff(sources, context, clef, tied) {
+// first has its stems up and the second down. `clefAt` gives the clef of a moment.
+function interpretStaff(sources, context, clefAt, tied) {
   const two = Boolean(sources[1]?.events.some(event => !event.hidden));
   const voices = sources.map((voice, i) => {
     const items = timeline(voice?.events ?? [], context.length);
     const forced = two ? ["up", "down"][i] : null;
     const events = items.map(({event, onset, duration}) => {
       const {base, dots} = event.rest === "measure" ? {base: [1, 1], dots: 0} : notated(event.dur);
-      const notes = (event.notes ?? []).map(note => ({id: note.id, note, position: staffPosition(note, clef), accidental: null}))
+      const notes = (event.notes ?? []).map(note => ({id: note.id, note, position: staffPosition(note, clefAt(onset)), accidental: null}))
         .sort((a, b) => a.position - b.position);
       return {event, id: event.id, voice: i + 1, forced, hidden: Boolean(event.rest && event.hidden), tuplet: event.tuplet ?? null,
         onset, duration, base, dots, notes, flags: flagsOf(base), measureRest: event.rest === "measure", stem: null, beam: null};
@@ -131,11 +131,20 @@ export function interpret(document) {
   if (document.voices.some(voice => voice.events.some(event => event.ratio && !event.tuplet))) warnings.add("no-tuplet-marks");
   const ties = findTies(document);
   const tied = new Set(ties.map(tie => tie.to));
-  const measures = measureContexts(document).map(context => ({
+  const clefs = clefFinder(document);
+  const measures = measureContexts(document).map((context, i, all) => ({
     ...context,
     showTime: context.measure.time !== undefined,
     showKey: context.key !== context.previousKey,
-    staves: staves.map(staff => interpretStaff([1, 2].map(number => find(context.id, staff.id, number)), context, staff.clef, tied)),
+    clefs: staves.map(staff => ({
+      start: clefs.at(context.id, staff.id),
+      inside: clefs.changes(context.id, staff.id).filter(({onset}) => onset[0] > 0 && compare(onset, context.length) < 0),
+      // A clef that changes with the next measure stands before the barline.
+      next: all[i + 1] && clefs.at(all[i + 1].id, staff.id) !== clefs.at(context.id, staff.id, context.length)
+        ? clefs.at(all[i + 1].id, staff.id) : null,
+    })),
+    staves: staves.map(staff => interpretStaff([1, 2].map(number => find(context.id, staff.id, number)), context,
+      onset => clefs.at(context.id, staff.id, onset), tied)),
   }));
   return {staves, measures, ties, warnings};
 }

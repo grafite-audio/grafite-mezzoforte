@@ -1,14 +1,15 @@
 // Note entry: the insertion point, the chosen duration and what keys and
 // clicks do with them.
 import {compare} from "../model/fraction.js";
-import {measureContexts, noteAtPosition, staffList} from "../model/music.js";
+import {clefFinder, measureContexts, noteAtPosition, staffList} from "../model/music.js";
 import {planEvent} from "../layout/music/cells.js";
 import {lineY} from "../layout/music/shapes.js";
 import {glyph, line, place as placeItem} from "../layout/scene.js";
 import {musicIsOpen} from "./commands.js";
 import {positionAt, slotAt} from "./geometry.js";
 import {toggleSpan} from "./signs.js";
-import {addMeasures, addToChord, changeAlter, deleteEvents, enterEvent, eventBefore, eventIds, locate, movePitch, nearestPitch,
+import {addMeasures} from "./measures.js";
+import {addToChord, changeAlter, deleteEvents, enterEvent, eventBefore, eventIds, locate, movePitch, nearestPitch,
   onsetsOf, pitchAbove, placesOf, setAlter, setDuration, stepPlace, toggleTies} from "./notes.js";
 
 // Digits as in other notation programs: 5 is a quarter, each step doubles.
@@ -204,7 +205,7 @@ export class NoteInput {
     const target = this.#target(app.view.scene.pages[index], x, y);
     if (!target) return;
     const staff = staffList(app.document).find(({id}) => id === target.slot.staff);
-    const pitch = noteAtPosition(target.position, staff.clef);
+    const pitch = noteAtPosition(target.position, clefFinder(app.document).at(target.slot.measure, staff.id, target.onset));
     // Shift adds a note to the chord under the pointer.
     if (add && target.id) {
       app.attempt(() => app.commit("Add note to chord", addToChord(app.document, target.id, pitch)));

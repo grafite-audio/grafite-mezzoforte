@@ -133,10 +133,17 @@ export class PageView {
     this.pages.forEach((element, i) => {
       const {width, height} = this.scene.pages[i];
       const shapes = [];
-      for (const {page, boxes = [], area, guides, issues = [], place, caret, voice, ghost = []} of marks) {
+      for (const {page, boxes = [], area, guides, issues = [], breaks = [], place, caret, voice, ghost = []} of marks) {
         if (page !== i) continue;
         const rect = ([x, y, w, h], name) => shapes.push(node("rect", {class: name, x, y, width: w, height: h}));
         for (const box of issues) rect(box, "issue");
+        // Forced breaks: an arrow that turns back, or a sheet for a new page.
+        for (const {box: [x, y, w, h], break: kind} of breaks) {
+          const u = h / 4, right = x + w - u * 0.2, top = y - u * 2.6;
+          shapes.push(node("path", {class: "break", d: kind === "page"
+            ? `M${right - u * 1.3} ${top}h${u * 0.8}l${u * 0.5} ${u * 0.5}v${u * 1.3}h${-u * 1.3}z`
+            : `M${right} ${top}v${u}h${-u * 1.6}m${u * 0.5} ${-u * 0.5}l${-u * 0.5} ${u * 0.5}l${u * 0.5} ${u * 0.5}`}));
+        }
         if (place) rect(place, "place");
         if (caret) rect(caret, `caret voice-${voice}`);
         if (ghost.length) shapes.push({tag: "g", attributes: {class: "ghost"}, children: ghost.map(item => draw(item, false))});

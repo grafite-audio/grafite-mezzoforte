@@ -44,7 +44,7 @@ test("damaged files are refused without crashing", () => {
   for (const text of ["", "{", "null", "[]", "3", '{"format":"other","version":1}',
     '{"format":"grafite.mezzoforte","version":1}', '{"format":"grafite.mezzoforte","version":"1"}'])
     assert.throws(() => parseDocument(text), DocumentError, text);
-  assert.throws(() => parseDocument('{"format":"grafite.mezzoforte","version":2}'), /newer/);
+  assert.throws(() => parseDocument('{"format":"grafite.mezzoforte","version":3}'), /newer/);
   // Replace each top-level value in turn with every kind of wrong value.
   for (const key of Object.keys(musicalDocument()))
     for (const wrong of [null, 1, "x", {}, [], [null], [1], [{}], [[]]])

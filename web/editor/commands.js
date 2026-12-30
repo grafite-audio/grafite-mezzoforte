@@ -100,6 +100,7 @@ export function setEnsemble(document, name) {
   // Brackets and marks go first when they disappear with their parts.
   const kept = new Set(parts.flatMap(part => part.staves.map(item => item.id)));
   return [...(document.marks ?? []).filter(mark => !kept.has(mark.staff)).map(mark => ({op: "remove", path: ["marks", "#" + mark.id]})),
+    ...(document.clefs ?? []).filter(change => !kept.has(change.staff)).map(change => ({op: "remove", path: ["clefs", "#" + change.id]})),
     ...(document.groups ? [{op: "remove", path: ["groups"]}] : []), {op: "set", path: ["parts"], value: parts},
     ...(bracket ? [{op: "set", path: ["groups"], value: [{id: "g1", from: parts[0].id, to: parts.at(-1).id, ...bracket}]}] : [])];
 }

@@ -136,8 +136,9 @@ def check_notes(page, url, shot):
     field("Key signature").select_option("-3")
     assert melody(saved()) == original
     field("Time signature").select_option("3/4")
-    assert "too full" in page.inner_text("#notice") and page.locator(".overlay .issue").count() > 3
-    shot("overfull")
+    # The music flows into more, shorter measures.
+    assert len(saved()["measures"]) > 18 and page.locator(".overlay .issue").count() == 0
+    shot("rebarred")
     page.click("#undo"); page.click("#undo")
     page.locator("#properties button", has_text="Insert before").click()
     assert len(melody(saved())) == 17
@@ -537,6 +538,90 @@ def check_editing(page, url, shot):
     assert not problems, problems
 
 
+def check_form(page, url, shot):
+    """Phase 4, block 2: repeats, endings, clefs, breaks and new barlines, from the panel."""
+    problems = []
+    page.on("console", lambda m: m.type in ("error", "warning") and problems.append(m.text))
+    page.on("pageerror", lambda e: problems.append(str(e)))
+    page.on("dialog", lambda d: d.accept())
+    page.goto(url)
+    page.wait_for_selector(".page svg")
+    press = page.keyboard.press
+
+    def saved():
+        page.wait_for_timeout(250)
+        with page.expect_download() as info:
+            page.click("[data-command=save]")
+        return json.loads(Path(info.value.path()).read_text("utf-8"))
+
+    def field(label):
+        return page.locator("#properties label.field", has=page.locator("span", has_text=label)).first.locator("input,select")
+
+    def choose(name, shift=False):
+        box = page.locator(f'[data-id="{name}"] path').first.bounding_box()
+        if shift:
+            page.keyboard.down("Shift")
+        page.mouse.click(box["x"] + box["width"] / 2, box["y"] + box["height"] / 2)
+        if shift:
+            page.keyboard.up("Shift")
+
+    page.locator("#pages").focus()
+    for key in "n5cdefgfedcdefgfed":
+        press(key)
+    press("Escape")
+    score = saved()
+    events = [e["id"] for v in score["voices"] for e in v["events"]]
+    measures = [m["id"] for m in score["measures"]]
+    assert len(events) == 16 and len(measures) == 4
+
+    choose(events[4])
+    field("Repeat starts here").check()
+    # An ending over the measures of all the selected notes.
+    choose(events[8])
+    choose(events[12], shift=True)
+    field("Ending").fill("1, 2")
+    field("Ending").press("Tab")
+    choose(events[12])
+    field("Repeat ends here").select_option("3")
+    choose(events[6])
+    field("Clef from here").select_option("F4")
+    choose(events[7])
+    field("After this measure").select_option("system")
+    score = saved()
+    assert score["version"] == 2
+    assert score["measures"][1] == {"id": measures[1], "repeatStart": True, "break": "system"}, score["measures"]
+    assert [m.get("ending") for m in score["measures"]] == [None, None, [1, 2], [1, 2]]
+    assert score["measures"][3]["repeatEnd"] == 3
+    assert [(c["measure"], c["onset"], c["clef"]) for c in score["clefs"]] == [(measures[1], [1, 2], "F4")], score["clefs"]
+    assert page.locator(".overlay .break").count() == 1
+    shot("form")
+    # A click after the clef change writes in the new clef.
+    field("Ending").fill("one")
+    field("Ending").press("Tab")
+    assert "numbers of an ending" in page.inner_text("#notice"), page.inner_text("#notice")
+
+    choose(events[0])
+    field("Time signature").select_option("3/4")
+    score = saved()
+    assert len(score["measures"]) == 6 and all(len(v["events"]) == 3 for v in score["voices"][:5]), score["voices"]
+    assert "too full" not in page.inner_text("#notice")
+    shot("three-four")
+    page.click("#undo")
+    assert len(saved()["measures"]) == 4
+
+    page.click("[data-command=new]")
+    page.locator("#pages").focus()
+    for key in "n6cu5def":
+        press(key)
+    press("Escape")
+    score = saved()
+    choose(score["voices"][0]["events"][0]["id"])
+    field("Time signature").select_option("3/4")
+    assert "stay in their measures" in page.inner_text("#notice"), page.inner_text("#notice")
+    assert saved()["measures"][0]["time"] == [3, 4]
+    assert not problems, problems
+
+
 def main():
     parser = argparse.ArgumentParser()
     parser.add_argument("--chrome")
@@ -795,6 +880,9 @@ def main():
         page.close()
         page = context.new_page()
         check_editing(page, url, shot)
+        page.close()
+        page = context.new_page()
+        check_form(page, url, shot)
         browser.close()
     server.shutdown()
     print("browser check passed")

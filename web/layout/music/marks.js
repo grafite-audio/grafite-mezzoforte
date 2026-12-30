@@ -13,6 +13,7 @@ const HEAD_CENTRE = glyphs.noteheadBlack.bbox[2] / 2;
 const SIZES = {lyric: 2, chord: 2.2, tempo: 2.3, direction: 2, fingering: 1.6};
 const VERSE_STEP = 2.4, SYLLABLE_GAP = 0.7, HYPHEN = 0.7, HYPHEN_ROOM = 1.6;
 const LETTERS = {p: "dynamicPiano", m: "dynamicMezzo", f: "dynamicForte", s: "dynamicSforzando", r: "dynamicRinforzando", z: "dynamicZ"};
+const ENDING = {size: 1.7, hook: 2, gap: 0.5};    // brackets over first and second endings
 const DYNAMIC_HALF = 1.2;    // half the height kept for a line of dynamics
 
 // ---- What marks look like ----
@@ -144,7 +145,7 @@ function drawSlur(x1, y1, x2, y2, up, skyline) {
 }
 
 // `system` gives: events (id -> {event, plan, x, row, order, drawing}), measures
-// [{id, index, start, content, end, columns: [{onset, x}]}], from and to (the
+// [{id, start, content, end, bar, columns: [{onset, x}], ending, times}], from and to (the
 // orders of its first and last moments), start and end of the music. Slurs
 // come back on their own, because they belong to the music layer.
 // `continuing` remembers, from one system to the next, words sung on.
@@ -235,6 +236,8 @@ export function drawMarks(system, rows, {spans, marks, orderOf, lyricStaves, low
       const first = a && near(a.x), last = b && b !== a && near(b.x);
       if (first) x1 = first.x2 + 0.4;
       if (last) x2 = last.x1 - 0.4;
+      // Nothing is left to show of a hairpin that ends as the system begins.
+      if (!a && last && x2 - x1 < 1.5) continue;
       x2 = Math.max(x2, x1 + 1.5);
       const grows = span.type === "crescendo";
       // A hairpin cut by a system break stays half open at the cut.
@@ -272,6 +275,7 @@ export function drawMarks(system, rows, {spans, marks, orderOf, lyricStaves, low
       const baseline = Math.min(...chords.map(({x, content}) => skyline.top(x, x + textWidth(content, SIZES.chord), -0.6))) - 0.7;
       for (const {mark, x, content} of chords) add(row, marked([words(content, x, baseline, SIZES.chord)], mark.id, "mark", mark.offset));
     }
+    if (row === 0) drawEndings();
     for (const {mark, x} of here.filter(item => item.row === row && item.mark.type === "tempo")) {
       // At the start of a system it stands over the time signature.
       const {start} = measureOf.get(mark.measure);
@@ -282,6 +286,35 @@ export function drawMarks(system, rows, {spans, marks, orderOf, lyricStaves, low
     }
   });
   return {out, slurs, skylines};
+
+  // Brackets of the endings, all at one height over the first staff, and how
+  // often a repeat is played when it is more than twice.
+  function drawEndings() {
+    const runs = [];
+    system.measures.forEach((measure, i) => {
+      const {ending} = measure, x2 = measure.bar;
+      if (!ending) return;
+      if (i && !ending.starts && runs.length) Object.assign(runs.at(-1), {x2, last: ending});
+      else runs.push({x1: i ? measure.start + 0.15 : measure.content, x2, first: ending, last: ending});
+    });
+    const thickness = defaults.repeatEndingLineThickness;
+    if (runs.length) {
+      const y = Math.min(...runs.map(({x1, x2}) => skylines[0].top(x1, x2, -0.4))) - ENDING.gap - ENDING.hook;
+      for (const {x1, x2, first, last} of runs) {
+        const items = [line(x1, y, x2, y, thickness)];
+        if (first.starts) items.push(line(x1, y - thickness / 2, x1, y + ENDING.hook, thickness),
+          text(first.numbers.map(number => `${number}.`).join(" "), x1 + 0.5, y + 1.5, ENDING.size));
+        if (last.stops && last.closed) items.push(line(x2, y - thickness / 2, x2, y + ENDING.hook, thickness));
+        add(0, group(items, [x1, y - thickness / 2, x2 - x1, ENDING.hook + thickness], {role: "ending"}));
+      }
+    }
+    for (const {bar, times} of system.measures) {
+      if (times < 3) continue;
+      const content = `${times}×`, width = textWidth(content, ENDING.size);
+      const baseline = skylines[0].top(bar - width, bar + 1, -0.4) - 0.5;
+      add(0, {...words(content, bar + 0.9, baseline, ENDING.size, {anchor: 1}), role: "times"});
+    }
+  }
 
   function drawLyrics() {
     rows.forEach((_, row) => {

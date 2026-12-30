@@ -10,8 +10,9 @@ import {claimRecovery, exportPng, fileName, loadFonts, preparePrinting, readFile
   from "./editor/files.js";
 import {itemsOn, keepOnPage, selectedOn, union} from "./editor/geometry.js";
 import {DURATIONS, NoteInput} from "./editor/note-input.js";
-import {clearMeasure, deleteEvents, durationName, eventIds, locate} from "./editor/notes.js";
+import {deleteEvents, durationName, eventIds, locate} from "./editor/notes.js";
 import {moveNotes} from "./editor/move.js";
+import {clearMeasure} from "./editor/measures.js";
 import {createLayers, createProperties} from "./editor/panels.js";
 import {SignWriter} from "./editor/sign-writer.js";
 import {deleteSigns, findSign, moveSigns, moveSpanEnd, placeOfSign, toggleArticulation, toggleSpan} from "./editor/signs.js";
@@ -47,7 +48,7 @@ const app = {
     const last = app.selection.at(-1);
     if (app.selectionKind === "sign") return placeOfSign(app.document, last);
     const found = last ? locate(app.document, last) : null;
-    return found ? {measure: found.context.id, staff: found.voice.staff} : app.focus;
+    return found ? {measure: found.context.id, staff: found.voice.staff, onset: found.onset} : app.focus;
   },
 
   // Returns false, and shows why, when the change is not possible.
@@ -93,6 +94,7 @@ const app = {
     app.view.drawOverlay([...app.view.scene.pages.map((page, i) => ({
       page: i, boxes: selectedOn(page, chosen).map(item => item.box),
       issues: page.slots.filter(isIssue).map(slot => slot.box),
+      breaks: page.slots.filter(slot => slot.break && slot.staff === app.document.parts[0].staves[0].id),
       place: app.focus && page.slots.find(slot => slot.measure === app.focus.measure && slot.staff === app.focus.staff)?.box,
     })), ...app.input.marks(), ...marks]);
   },

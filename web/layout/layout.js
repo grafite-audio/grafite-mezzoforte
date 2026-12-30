@@ -28,6 +28,7 @@ function measureSystem(system, {staffHeight, staffDistance}, space) {
 }
 
 // Fills one page at a time, then spreads the systems of every page but the last.
+// A page that the user ended early is spread only if it was almost full.
 function paginate(document, systems, warnings) {
   const {page, style} = document;
   const space = style.staffHeight / 4, free = OVERHANG * space;
@@ -36,7 +37,8 @@ function paginate(document, systems, warnings) {
   let current = null;
   for (const system of systems) {
     const lowest = system.height + Math.max(0, system.down - free);
-    if (current) {
+    if (current && system.newPage) current.forced = true;
+    else if (current) {
       const last = current.at(-1);
       const gap = Math.max(style.systemDistance, last.system.down + system.up + SYSTEM_CLEARANCE * space);
       const y = last.y + last.system.height + gap;
@@ -52,7 +54,8 @@ function paginate(document, systems, warnings) {
     current.spare = Math.max(0, bottom - (y + lowest));
     pages.push(current);
   }
-  for (const placed of pages.slice(0, -1))
+  const wide = placed => placed.forced && placed.spare > style.systemDistance * (placed.length - 1);
+  for (const placed of pages.slice(0, -1).filter(placed => !wide(placed)))
     placed.forEach((item, i) => { if (i) item.y += placed.spare * i / (placed.length - 1); });
   return pages;
 }

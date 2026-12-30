@@ -39,6 +39,30 @@ export function measureContexts(document) {
 
 export const staffList = document => document.parts.flatMap(part => part.staves.map(staff => ({...staff, part})));
 
+// The clefs of a score. `at` gives the clef that holds at a moment, `changes`
+// the ones that begin inside a measure or at its start. A change to the clef
+// that already holds is not one. A null measure means the end of the piece.
+export function clefFinder(document) {
+  const order = new Map(document.measures.map(({id}, i) => [id, i]));
+  const staves = new Map(staffList(document).map(({id, clef}) => [id, {clef, changes: []}]));
+  const sorted = [...document.clefs ?? []].map(change => ({...change, index: order.get(change.measure)}))
+    .sort((a, b) => a.index - b.index || compare(a.onset, b.onset));
+  for (const {index, staff, onset, clef} of sorted) staves.get(staff)?.changes.push({index, onset, clef});
+  const before = (staff, test) => { const {clef, changes} = staves.get(staff); return changes.findLast(test)?.clef ?? clef; };
+  return {
+    at(measure, staff, onset = [0, 1]) {
+      const index = measure === null ? Infinity : order.get(measure);
+      return before(staff, change => change.index < index || (change.index === index && compare(change.onset, onset) <= 0));
+    },
+    changes(measure, staff) {
+      const index = order.get(measure);
+      return staves.get(staff).changes.filter(change => change.index === index && change.clef !==
+        before(staff, other => other.index < index || (other.index === index && compare(other.onset, change.onset) < 0)))
+        .map(({onset, clef}) => ({onset, clef}));
+    },
+  };
+}
+
 // A function that finds a voice by measure, staff and number.
 export function voiceFinder(document) {
   const voices = new Map(document.voices.map(voice => [`${voice.measure} ${voice.staff} ${voice.voice}`, voice]));

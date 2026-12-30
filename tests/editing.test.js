@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import {createDocument, validateDocument} from "../web/model/document.js";
+import {createDocument, parseDocument, validateDocument} from "../web/model/document.js";
 import {add, compare} from "../web/model/fraction.js";
 import {contentEnd, measureContexts} from "../web/model/music.js";
 import {applyOperations} from "../web/model/operations.js";
@@ -233,11 +233,11 @@ test("the ends of slurs and hairpins move", () => {
 
 test("random copies, moves and transpositions keep the score sound", () => {
   const random = randomSource(5);
-  const sources = ["small-waltz", "small-study", "twinkle"].map(name => JSON.parse(read(`../web/samples/${name}.mezzo`)));
+  const sources = ["small-waltz", "small-study", "twinkle"].map(name => parseDocument(read(`../web/samples/${name}.mezzo`)));
   const count = document => document.voices.reduce((total, voice) => total + voice.events.reduce((sum, item) => sum + (item.notes?.length ?? 0), 0), 0);
   let done = 0;
   for (let i = 0; i < 600; i++) {
-    if (i % 60 === 0) sources[i / 60 % 3] = JSON.parse(read(`../web/samples/${["small-waltz", "small-study", "twinkle"][i / 60 % 3]}.mezzo`));
+    if (i % 60 === 0) sources[i / 60 % 3] = parseDocument(read(`../web/samples/${["small-waltz", "small-study", "twinkle"][i / 60 % 3]}.mezzo`));
     const which = random(3), document = deepFreeze(sources[which]);
     const events = document.voices.flatMap(voice => voice.events);
     const from = random(events.length);

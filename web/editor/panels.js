@@ -3,7 +3,7 @@
 // place, so keyboard focus survives every change.
 import {fraction} from "../model/fraction.js";
 import {ARTICULATIONS, PAGE_SIZES, SYSTEM_LAYERS, TEXT_ROLES} from "../model/document.js";
-import {measureContexts, staffList} from "../model/music.js";
+import {clefFinder, measureContexts, staffList} from "../model/music.js";
 import {planEvent} from "../layout/music/cells.js";
 import {dynamicSign} from "../layout/music/marks.js";
 import {boxOf, boxOfAll, drawEvents} from "../layout/music/shapes.js";
@@ -14,8 +14,9 @@ import {addLayer, ENSEMBLES, ensembleOf, findItem, moveLayer, reanchor, removeLa
 import {DURATIONS, TUPLETS} from "./note-input.js";
 import {deleteSigns, DYNAMICS, findSign, fingeringOf, markOf, setFingering, setMark, setOffset, setSide, setSignText, setTempo,
   tempoOf, toggleArticulation, toggleSpan} from "./signs.js";
-import {addMeasures, clearMeasure, deleteMeasure, insertMeasure, locate, setBarline, setClef, setKey, setLength, setTime}
-  from "./notes.js";
+import {addMeasures, clearMeasure, deleteMeasure, insertMeasure, parseEnding, rebar, setBarline, setBreak, setClef, setEnding, setKey,
+  setLength, setRepeatEnd, setRepeatStart, setTime} from "./measures.js";
+import {locate} from "./notes.js";
 
 const LAYER_NAMES = {background: "Background", staves: "Staves", music: "Music",
   annotations: "Annotations", text: "Text"};
@@ -276,13 +277,27 @@ function measureSection(app) {
     return contexts.find(item => item.id === app.currentPlace?.measure) ?? contexts.at(-1);
   };
   const staff = () => app.currentPlace?.staff ?? staffList(app.document)[0].id;
+  // A clef may change at a selected note or at the insertion point.
+  const clefPlace = () => ({measure: id(), staff: staff(), onset: (app.currentPlace?.measure && app.currentPlace.onset) || [0, 1]});
+  // An ending may take several measures: all those with selected notes.
+  const chosen = () => app.selectionKind === "note" ? [...new Set(app.selection.map(item => locate(app.document, item)?.context.id).filter(Boolean))] : [id()];
   const id = () => context().id;
   const change = (label, make) => app.attempt(() => app.commit(label, make()));
   const withCurrent = (names, current) => (names.includes(current) ? names : [...names, current]).map(name => [name, name]);
   const title = element("h2");
   const body = section("",
     field({label: "Time signature", kind: "select", options: () => withCurrent(TIMES, context().time.join("/")),
-      get: () => context().time.join("/"), set: value => change("Change time signature", () => setTime(app.document, id(), pair(value)))}),
+      get: () => context().time.join("/"), set: value => {
+        const time = pair(value);
+        let problem = null;
+        app.attempt(() => {
+          let operations;
+          // Music that cannot flow into the new measures stays where it is.
+          try { operations = rebar(app.document, id(), time); }
+          catch (error) { problem = error.message; operations = setTime(app.document, id(), time); }
+          if (app.commit("Change time signature", operations) && problem) app.fail(`The notes stay in their measures: ${problem}.`);
+        });
+      }}),
     field({label: "Length", kind: "select",
       options: () => {
         const {time: [beats, unit], measure} = context();
@@ -302,9 +317,22 @@ function measureSection(app) {
     field({label: "Barline after", kind: "select",
       options: () => [["auto", "Automatic"], ["single", "Single"], ["double", "Double"], ["final", "Final"]],
       get: () => context().measure.barline ?? "auto", set: value => change("Change barline", () => setBarline(app.document, id(), value))}),
-    field({label: "Clef of this staff", kind: "select", options: () => Object.entries(CLEFS),
-      get: () => staffList(app.document).find(item => item.id === staff())?.clef,
-      set: value => change("Change clef", () => setClef(app.document, staff(), value))}),
+    field({label: "Clef from here on", kind: "select", options: () => Object.entries(CLEFS),
+      get: () => { const {measure, onset} = clefPlace(); return clefFinder(app.document).at(measure, staff(), onset); },
+      set: value => change("Change clef", () => setClef(app.document, clefPlace(), value))}),
+    field({label: "Repeat starts here", kind: "check", wide: true, get: () => Boolean(context().measure.repeatStart),
+      set: value => change("Change repeat", () => setRepeatStart(app.document, id(), value))}),
+    field({label: "Repeat ends here", kind: "select",
+      options: () => {
+        const times = context().measure.repeatEnd;
+        return [["", "No"], ...[...new Set([2, 3, 4, 5, 6, times ?? 2])].map(value => [String(value), value === 2 ? "Yes" : `Played ${value} times`])];
+      },
+      get: () => String(context().measure.repeatEnd ?? ""), set: value => change("Change repeat", () => setRepeatEnd(app.document, id(), Number(value) || null))}),
+    field({label: "Ending, as 1 or 1, 2", kind: "line", maxLength: 20, get: () => context().measure.ending?.join(", ") ?? "",
+      set: value => change("Change ending", () => setEnding(app.document, chosen(), parseEnding(value)))}),
+    field({label: "After this measure", kind: "select", wide: true,
+      options: () => [["", "Automatic break"], ["system", "New system"], ["page", "New page"]],
+      get: () => context().measure.break ?? "", set: value => change("Change break", () => setBreak(app.document, id(), value || null))}),
     field({label: "Tempo words", kind: "line", wide: true, maxLength: 200, get: () => tempoOf(app.document, id())?.text ?? "",
       set: value => change("Change tempo", () => setTempo(app.document, id(), {text: value.trim() || null}))}),
     field({label: "Beat", kind: "select", options: () => {

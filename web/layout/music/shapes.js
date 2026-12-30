@@ -260,9 +260,10 @@ export function drawTuplets(placed, drawn) {
   return items;
 }
 
-export const drawClef = (clef, x) => {
+export const SMALL_CLEF = 0.8;      // a clef that changes inside the music
+export const drawClef = (clef, x, size = 1) => {
   const [name, staffLine] = CLEF_GLYPHS[clef];
-  return {items: [glyph(name, x, 5 - staffLine, 1, {role: "clef"})], width: glyphs[name].bbox[2]};
+  return {items: [glyph(name, x, 5 - staffLine, size, {role: "clef"})], width: glyphs[name].bbox[2] * size};
 };
 
 // Staff positions of key signatures in treble clef, and the shift of others.

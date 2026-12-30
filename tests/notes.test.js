@@ -4,6 +4,7 @@ import {createDocument, validateDocument} from "../web/model/document.js";
 import {compare} from "../web/model/fraction.js";
 import {contentEnd, measureContexts, timeline} from "../web/model/music.js";
 import {History} from "../web/model/history.js";
+import * as measures from "../web/editor/measures.js";
 import * as notes from "../web/editor/notes.js";
 import {deepFreeze, randomSource, score, twoVoices} from "./helpers.js";
 
@@ -105,31 +106,31 @@ test("deleting leaves rests and drops what depends on the notes", () => {
 
 test("time signatures refill short measures and leave long ones to the user", () => {
   const history = new History(score("c5/1 | d5/4 e5/4 f5/2 | time=2/4 g5/2"));
-  history.commit("3/4", notes.setTime(history.document, "m1", [3, 4]));
+  history.commit("3/4", measures.setTime(history.document, "m1", [3, 4]));
   assert.equal(show(history.document), "C5/1:1 | D5/1:4 E5/1:4 F5/1:2 | G5/1:2");
-  history.commit("5/4", notes.setTime(history.document, "m1", [5, 4]));
+  history.commit("5/4", measures.setTime(history.document, "m1", [5, 4]));
   assert.equal(show(history.document), "C5/1:1 r/1:4 | D5/1:4 E5/1:4 F5/1:2 r/1:4 | G5/1:2");
-  history.commit("4/4", notes.setTime(history.document, "m1", [4, 4]));
+  history.commit("4/4", measures.setTime(history.document, "m1", [4, 4]));
   assert.equal(show(history.document), "C5/1:1 | D5/1:4 E5/1:4 F5/1:2 | G5/1:2");
 });
 
 test("measures can be inserted and deleted without moving signatures", () => {
   const history = new History(score("c5/1 | d5/1 | time=3/4 key=1 e5/2. | f5/2.", {key: 2}));
   const signs = () => measureContexts(history.document).map(({time, key}) => `${time.join("/")} ${key}`).join(", ");
-  history.commit("Insert", notes.insertMeasure(history.document, "m1"));
+  history.commit("Insert", measures.insertMeasure(history.document, "m1"));
   assert.equal(signs(), "4/4 2, 4/4 2, 4/4 2, 3/4 1, 3/4 1");
   assert.equal(history.document.measures[1].time, undefined);
-  history.commit("Delete", notes.deleteMeasure(history.document, history.document.measures[0].id));
-  history.commit("Delete", notes.deleteMeasure(history.document, "m3"));
+  history.commit("Delete", measures.deleteMeasure(history.document, history.document.measures[0].id));
+  history.commit("Delete", measures.deleteMeasure(history.document, "m3"));
   assert.equal(signs(), "4/4 2, 4/4 2, 3/4 1");
   assert.equal(show(history.document), "C5/1:1 | D5/1:1 | F5/3:4");
-  for (const id of ["m1", "m2", "m4"]) history.commit("Delete", notes.deleteMeasure(history.document, id));
+  for (const id of ["m1", "m2", "m4"]) history.commit("Delete", measures.deleteMeasure(history.document, id));
   assert.equal(history.document.measures.length, 0);
 });
 
 test("a pickup measure", () => {
   const history = new History(score(" | "));
-  history.commit("Pickup", notes.setLength(history.document, "m1", [1, 4]));
+  history.commit("Pickup", measures.setLength(history.document, "m1", [1, 4]));
   const {history: typed, place} = type(history.document, "g", [1, 4], {measure: "m1", staff: "s1", onset: [0, 1]});
   assert.equal(show(typed.document), "G4/1:4 | -");
   assert.equal(place.measure, "m2");
@@ -260,9 +261,9 @@ test("ties and measures work in the second voice", () => {
   history.commit("Long", notes.enterEvent(history.document, place, [1, 2], [{step: "F", octave: 4}]).operations);
   assert.equal(show(history.document, 2), "r/3:4 F4/1:4~ | F4/1:4 r/1:4 r/1:2");
   assert.equal(show(history.document), "C5/1:1 | D5/1:1");
-  history.commit("Shorter", notes.setTime(history.document, "m1", [5, 4]));
+  history.commit("Shorter", measures.setTime(history.document, "m1", [5, 4]));
   assert.equal(show(history.document, 2), "r/3:4 F4/1:4~ r/1:4 | F4/1:4 r/1:4 r/1:2 r/1:4");
-  history.commit("Clear", notes.clearMeasure(history.document, "m1", "s1"));
+  history.commit("Clear", measures.clearMeasure(history.document, "m1", "s1"));
   assert.equal(history.document.voices.filter(voice => voice.measure === "m1").length, 0);
   assert.equal(history.document.spans.length, 0);
 });
