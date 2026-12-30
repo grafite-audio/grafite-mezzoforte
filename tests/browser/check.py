@@ -6,6 +6,7 @@ Optional: it needs Playwright, pdfplumber and Chrome.
     python3 tests/browser/check.py [--chrome PATH] [--shots DIR]
 """
 import argparse
+import io
 import json
 import struct
 import sys
@@ -622,6 +623,137 @@ def check_form(page, url, shot):
     assert not problems, problems
 
 
+def check_files(browser, url, folder):
+    """Phase 4, block 3: saving over the same file, exports, parts and MusicXML."""
+    context = browser.new_context(viewport={"width": 1400, "height": 950}, accept_downloads=True)
+    # The dialogs of the browser cannot be driven: private files stand in for them.
+    context.add_init_script("""
+      const folder = () => navigator.storage.getDirectory();
+      window.showSaveFilePicker = async ({suggestedName}) => { window.asked = (window.asked ?? 0) + 1; return (await folder()).getFileHandle(window.nextName ?? suggestedName, {create: true}); };
+      window.showOpenFilePicker = async () => [await (await folder()).getFileHandle(window.nextName)];
+      window.contents = async name => (await (await (await folder()).getFileHandle(name)).getFile()).text();
+      window.overwrite = async (name, text) => { const s = await (await (await folder()).getFileHandle(name, {create: true})).createWritable(); await s.write(text); await s.close(); };
+    """)
+    page = context.new_page()
+    problems, dialogs = [], []
+    page.on("console", lambda m: m.type in ("error", "warning") and problems.append(m.text))
+    page.on("pageerror", lambda e: problems.append(str(e)))
+    page.on("dialog", lambda d: (dialogs.append(d.message), d.accept()))
+    page.goto(url)
+    page.wait_for_selector(".page svg")
+    press = page.keyboard.press
+
+    def shot(name):
+        if folder:
+            page.screenshot(path=folder / f"{name}.png")
+
+    def on_disk(name):
+        return json.loads(page.evaluate(f"contents({json.dumps(name)})"))
+
+    # The first Save asks for a file, the next ones write to it.
+    page.locator("#pages").focus()
+    for key in "n5cdef":
+        press(key)
+    press("Escape")
+    press(f"{CTRL}+s")
+    wait_for(page, "document.querySelector('#file-name').textContent === 'Untitled'")
+    assert len(on_disk("Untitled.mezzo")["voices"][0]["events"]) == 4
+    page.locator("#pages").focus()
+    for key in "ng":
+        press(key)
+    press("Escape")
+    assert "not saved" in page.inner_text("#file-name")
+    press(f"{CTRL}+s")
+    wait_for(page, "!document.querySelector('#file-name').textContent.includes('not saved')")
+    assert page.evaluate("asked") == 1
+    page.evaluate("nextName = 'Second.mezzo'")
+    page.click("#save-as")
+    wait_for(page, "document.querySelector('#file-name').textContent === 'Second'")
+    assert on_disk("Second.mezzo") == on_disk("Untitled.mezzo") and page.evaluate("asked") == 2
+    # A file that something else changed is not replaced without asking.
+    page.wait_for_timeout(50)
+    page.evaluate("overwrite('Second.mezzo', '{}')")
+    press(f"{CTRL}+s")
+    wait_for(page, "contents('Second.mezzo').then(text => text.length > 10).catch(() => false)")
+    assert any("Another program" in message for message in dialogs), dialogs
+    # Open brings its file along.
+    page.evaluate("nextName = 'Untitled.mezzo'")
+    page.click("[data-command=open]")
+    wait_for(page, "document.querySelector('#file-name').textContent === 'Untitled'")
+    press(f"{CTRL}+s")
+    page.wait_for_timeout(200)
+    assert page.evaluate("asked") == 2
+
+    def export(fmt, what="score", count=1):
+        page.click("[data-command=export]")
+        page.select_option("#export-what", what)
+        page.select_option("#export-format", fmt)
+        files = []
+        keep = lambda item: files.append(item)
+        page.on("download", keep)
+        page.click("#export-dialog [value=export]")
+        for _ in range(100):
+            if len(files) == count:
+                break
+            page.wait_for_timeout(50)
+        page.remove_listener("download", keep)
+        assert len(files) == count, (fmt, what, len(files), page.inner_text("#notice"))
+        return [(item.suggested_filename, Path(item.path()).read_bytes()) for item in files]
+
+    page.select_option("#sample", "print-check")
+    wait_for(page, "document.querySelector('.page [data-id=t2]')?.textContent.includes('100 mm')")
+    page.click("[data-command=export]")
+    shot("export-dialog")
+    page.click("#export-cancel")
+    [(name, data)] = export("pdf")
+    assert name.endswith(".pdf") and data.startswith(b"%PDF")
+    with pdfplumber.open(io.BytesIO(data)) as document:
+        sheet = document.pages[0]
+        near(float(sheet.width) * MM, 210, 0.01, "direct PDF: paper width")
+        assert "100 mm" in sheet.extract_text()
+        lines = [l for l in sheet.lines if l["x1"] - l["x0"] > 100]
+        near((lines[0]["x1"] - lines[0]["x0"]) * MM, 100, 0.001, "direct PDF: 100 mm wide")
+        tops = [l["top"] for l in lines]
+        near((max(tops) - min(tops)) * MM, 100, 0.001, "direct PDF: 100 mm high")
+    [(name, data)] = export("svg")
+    assert name.endswith(".svg") and b"data:font/woff2;base64," in data
+    drawing = context.new_page()
+    drawing.set_content(data.decode("utf-8").split("?>", 1)[1])
+    drawing.wait_for_timeout(200)
+    assert drawing.evaluate("[...document.fonts].some(font => font.status === 'loaded')")
+    drawing.close()
+
+    # MusicXML goes out and comes back; it is then a new, unsaved score.
+    page.select_option("#sample", "small-waltz")
+    wait_for(page, "document.querySelector('#file-name').textContent === 'Small Waltz'")
+    before = page.locator(".page [data-layer=music] > g").count()
+    [(name, data)] = export("musicxml")
+    assert name == "Small Waltz.musicxml", name
+    page.set_input_files("#file", {"name": "Small Waltz.musicxml", "mimeType": "application/xml", "buffer": data})
+    wait_for(page, "document.querySelector('#notice').textContent.includes('Imported')")
+    assert "not saved" in page.inner_text("#file-name")
+    assert page.locator(".page [data-layer=music] > g").count() == before
+    shot("imported")
+
+    # Every part of a quartet, one file each.
+    page.click("[data-command=new]")
+    page.click('#properties [role=tab]:has-text("Page")')
+    page.locator("#properties label.field", has=page.locator("span", has_text="Ensemble")).locator("select").select_option("quartet")
+    page.locator("#pages").focus()
+    for key in "n5cdef":
+        press(key)
+    press("Escape")
+    files = export("mezzo", "parts", 4)
+    assert [name for name, _ in files] == [f"Untitled - {part}.mezzo" for part in ("Violin I", "Violin II", "Viola", "Cello")], files
+    assert [len(json.loads(data)["parts"]) for _, data in files] == [1, 1, 1, 1]
+    [(name, data)] = export("pdf", "p1")
+    assert name == "Untitled - Violin I.pdf"
+    with pdfplumber.open(io.BytesIO(data)) as document:
+        assert "Violin I" in document.pages[0].extract_text()
+    assert not problems, problems
+    context.close()
+
+
 def main():
     parser = argparse.ArgumentParser()
     parser.add_argument("--chrome")
@@ -635,6 +767,8 @@ def main():
         launch = {"executable_path": options.chrome} if options.chrome else {"channel": "chrome"}
         browser = playwright.chromium.launch(args=["--no-sandbox"], **launch)
         context = browser.new_context(viewport={"width": 1400, "height": 950}, accept_downloads=True)
+        # Without file access, Save downloads a copy, as in Firefox.
+        context.add_init_script("delete window.showSaveFilePicker; delete window.showOpenFilePicker")
         page = context.new_page()
         problems = []
         page.on("console", lambda m: m.type in ("error", "warning") and problems.append(m.text))
@@ -836,9 +970,11 @@ def main():
         assert "not saved" in page.inner_text("#file-name")
 
         # PNG size and resolution.
-        page.click("[data-command=png]")
+        page.click("[data-command=export]")
+        page.select_option("#export-format", "png")
+        page.select_option("#export-pages", "current")
         with page.expect_download() as info:
-            page.click("#png-dialog [value=export]")
+            page.click("#export-dialog [value=export]")
         data = Path(info.value.path()).read_bytes()
         assert struct.unpack(">II", data[16:24]) == (2480, 3508), struct.unpack(">II", data[16:24])
         assert data[37:41] == b"pHYs"
@@ -883,6 +1019,8 @@ def main():
         page.close()
         page = context.new_page()
         check_form(page, url, shot)
+        page.close()
+        check_files(browser, url, options.shots)
         browser.close()
     server.shutdown()
     print("browser check passed")

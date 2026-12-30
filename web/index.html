@@ -18,7 +18,8 @@
       <button type="button" data-command="new">New</button>
       <button type="button" data-command="open">Open…</button>
       <button type="button" data-command="save">Save</button>
-      <input id="file" type="file" accept=".mezzo,.json" hidden>
+      <button type="button" id="save-as" data-command="save-as" title="Save to another file (Ctrl/Cmd+Shift+S)">Save as…</button>
+      <input id="file" type="file" accept=".mezzo,.json,.musicxml,.xml,.mxl" hidden>
       <select id="sample" aria-label="Open a sample">
         <option value="" hidden>Samples</option>
         <option value="single-staff">Single staff</option>
@@ -59,8 +60,8 @@
       </select>
     </div>
     <div class="group">
-      <button type="button" data-command="png">Export PNG…</button>
-      <button type="button" data-command="print">Print or PDF…</button>
+      <button type="button" data-command="export">Export…</button>
+      <button type="button" data-command="print">Print…</button>
     </div>
     <span id="file-name"></span>
   </header>
@@ -141,7 +142,8 @@
           <dt>+, −, 0</dt><dd>Zoom in, out, 100%</dd>
           <dt>Ctrl/Cmd + wheel</dt><dd>Zoom at the pointer</dd>
           <dt>Ctrl/Cmd + A, Z, Shift + Z</dt><dd>Select all, undo, redo</dd>
-          <dt>Ctrl/Cmd + O, S, P</dt><dd>Open, save, print</dd>
+          <dt>Ctrl/Cmd + O, S, P</dt><dd>Open, save, print; Shift + S saves to another file</dd>
+          <dt>Open, or drop a file</dt><dd>Mezzoforte scores and MusicXML (.musicxml, .xml, .mxl)</dd>
         </dl>
       </details>
     </aside>
@@ -174,25 +176,35 @@
       </div>
     </form>
   </dialog>
-  <dialog id="png-dialog" aria-labelledby="png-title">
+  <dialog id="export-dialog" aria-labelledby="export-title">
     <form method="dialog">
-      <h2 id="png-title">Export PNG</h2>
+      <h2 id="export-title">Export</h2>
+      <label class="field"><span>What</span><select id="export-what"></select></label>
+      <label class="field"><span>Format</span>
+        <select id="export-format" autofocus>
+          <option value="pdf" selected>PDF</option>
+          <option value="musicxml">MusicXML, for other programs</option>
+          <option value="png">PNG images</option>
+          <option value="svg">SVG images</option>
+          <option value="mezzo">Mezzoforte file</option>
+        </select>
+      </label>
+      <label class="field"><span>Pages</span>
+        <select id="export-pages">
+          <option value="all">All pages, one file each</option>
+          <option value="current">Page in view</option>
+        </select>
+      </label>
       <label class="field"><span>Resolution</span>
-        <select id="png-dpi">
+        <select id="export-dpi">
           <option value="150">150 DPI</option>
           <option value="300" selected>300 DPI</option>
           <option value="600">600 DPI</option>
         </select>
       </label>
-      <label class="field"><span>Pages</span>
-        <select id="png-pages">
-          <option value="current">Current page</option>
-          <option value="all">All pages, one file each</option>
-        </select>
-      </label>
       <div class="actions">
-        <button type="submit" value="cancel" formnovalidate>Cancel</button>
-        <button type="submit" value="export" class="primary" autofocus>Export</button>
+        <button type="button" id="export-cancel">Cancel</button>
+        <button type="submit" value="export" class="primary">Export</button>
       </div>
     </form>
   </dialog>

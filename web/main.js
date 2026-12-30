@@ -6,7 +6,7 @@ import {layoutDocument} from "./layout/layout.js";
 import {deleteItems, findItem, insertItem, kindOf, moveItems, musicIsOpen, newText, selectableIds, setItems, TEXT_PRESETS}
   from "./editor/commands.js";
 import {copyNotes, cutNotes, parseFragment, pasteNotes, serializeFragment} from "./editor/clipboard.js";
-import {claimRecovery, exportPng, fileName, loadFonts, preparePrinting, readFile, recovery, saveFile}
+import {canWriteFiles, claimRecovery, exportScore, fileName, loadFonts, pickFile, preparePrinting, readFile, recovery, saveFile}
   from "./editor/files.js";
 import {itemsOn, keepOnPage, selectedOn, union} from "./editor/geometry.js";
 import {DURATIONS, NoteInput} from "./editor/note-input.js";
@@ -17,6 +17,7 @@ import {createLayers, createProperties} from "./editor/panels.js";
 import {SignWriter} from "./editor/sign-writer.js";
 import {deleteSigns, findSign, moveSigns, moveSpanEnd, placeOfSign, toggleArticulation, toggleSpan} from "./editor/signs.js";
 import {INTERVALS, transpose} from "./editor/transpose.js";
+import {partLabel} from "./editor/parts.js";
 import {attachPointer} from "./editor/pointer.js";
 import {openTextEditor} from "./editor/text-editor.js";
 import {PageView, SCREEN_PIXELS_PER_MM} from "./editor/view.js";
@@ -30,7 +31,8 @@ const WARNINGS = {
 const ZOOM_STEPS = [0.25, 0.5, 0.75, 1, 1.25, 1.5, 2, 3, 4, 6, 8];
 const $ = id => document.getElementById(id);
 
-let history = null, laidOut = null, name = null, message = "", canRecover = false, recoveryTimer = 0;
+// `target` is the file that Save writes to, {handle, modified}.
+let history = null, laidOut = null, name = null, target = null, saving = false, message = "", canRecover = false, recoveryTimer = 0;
 
 const app = {
   view: new PageView($("pages")),
@@ -248,9 +250,10 @@ function changed() {
   recoveryTimer = setTimeout(saveRecovery, 400);
 }
 
-function open(score, {fileName: opened = null, saved = true, notice = ""} = {}) {
+function open(score, {fileName: opened = null, saved = true, notice = "", file = null} = {}) {
   history = new History(score, {saved});
   name = opened;
+  target = file;
   message = notice;
   app.selection = [];
   app.focus = null;
@@ -264,11 +267,30 @@ function open(score, {fileName: opened = null, saved = true, notice = ""} = {}) 
 const mayDiscard = () => !history.modified || confirm("Discard the changes that are not saved?");
 const fail = text => { message = text; showStatus(); };
 
-async function openFile(file) {
+// `handle` lets Save write to the same file. MusicXML is only imported: it
+// is saved as a new file.
+async function openFile(file, handle = null) {
   try {
-    const loaded = await readFile(file);
-    if (mayDiscard()) open(loaded.document, {fileName: loaded.name});
+    const {document: score, name: opened, missing} = await readFile(file);
+    if (!mayDiscard()) return;
+    open(score, missing === null ? {fileName: opened, file: handle && {handle, modified: file.lastModified}}
+      : {fileName: opened, saved: false, notice: missing.length ? `Imported without ${missing.join("; ")}.` : "Imported."});
   } catch (error) { fail(`Cannot open "${file.name}": ${error.message}`); }
+}
+
+async function save(asNew = false) {
+  if (saving) return;
+  saving = true;
+  const score = app.document, opened = history;
+  try {
+    const result = await saveFile(score, baseName(), asNew ? null : target,
+      () => confirm("Another program has changed this file since it was opened or saved. Replace it?"));
+    if (!result || history !== opened) return;
+    ({target, name} = result);
+    message = "";
+    history.markSaved(score);
+  } catch (error) { fail(`Cannot save: ${error.message}`); }
+  finally { saving = false; }
 }
 
 function addText(role) {
@@ -439,12 +461,15 @@ function noteKey(event, key) {
 const commands = {
   notes() { app.setTool(app.tool === "notes" ? "select" : "notes"); $("pages").focus({preventScroll: true}); },
   new() { if (mayDiscard()) open(createDocument()); },
-  open() { $("file").click(); },
-  save() {
-    saveFile(app.document, baseName());
-    name = baseName();
-    history.markSaved();
+  async open() {
+    if (!canWriteFiles()) { $("file").click(); return; }
+    try {
+      const handle = await pickFile();
+      if (handle) openFile(await handle.getFile(), handle);
+    } catch (error) { fail(`Cannot open the file: ${error.message}`); }
   },
+  save: () => save(),
+  "save-as": () => save(true),
   undo() { message = ""; history.undo(); },
   redo() { message = ""; history.redo(); },
   transpose() {
@@ -455,7 +480,15 @@ const commands = {
     $("transpose-keys").disabled = some;
     $("transpose-dialog").showModal();
   },
-  png() { $("png-dialog").showModal(); },
+  export() {
+    const {parts} = app.document;
+    const chosen = $("export-what").value;
+    $("export-what").replaceChildren(new Option("Full score", "score"),
+      ...(parts.length > 1 ? [new Option("Every part, one file each", "parts"), ...parts.map(part => new Option(partLabel(app.document, part.id), part.id))] : []));
+    if ([...$("export-what").options].some(option => option.value === chosen)) $("export-what").value = chosen;
+    showExportFields();
+    $("export-dialog").showModal();
+  },
   async print() { await loadFonts(); print(); },
 };
 for (const button of document.querySelectorAll("[data-command]"))
@@ -483,16 +516,25 @@ $("sample").addEventListener("change", async event => {
 });
 $("zoom").addEventListener("change", event =>
   app.setZoom(event.target.value === "fit" ? "fit" : Number(event.target.value)));
-$("png-dialog").addEventListener("close", async event => {
+// Images are for single pages, and only PNG has a resolution.
+function showExportFields() {
+  const format = $("export-format").value;
+  $("export-pages").disabled = !["png", "svg"].includes(format);
+  $("export-dpi").disabled = format !== "png";
+}
+$("export-format").addEventListener("change", showExportFields);
+$("export-cancel").addEventListener("click", () => $("export-dialog").close("cancel"));
+$("export-dialog").addEventListener("close", async event => {
   if (event.target.returnValue !== "export") return;
   event.target.returnValue = "";
   const area = $("pages").getBoundingClientRect();
-  const {pages} = app.view.scene;
-  const numbers = $("png-pages").value === "all" ? pages.map(page => page.number)
-    : [app.view.nearestPage(area.top + area.height / 2) + 1];
-  try { await exportPng(app.view.scene, numbers, Number($("png-dpi").value), baseName()); }
-  catch (error) { fail(`PNG export failed: ${error.message}`); }
+  const what = $("export-what").value;
+  // The page in view is a page of the score: parts have pages of their own.
+  const pages = $("export-pages").value === "all" || what !== "score" ? "all" : app.view.nearestPage(area.top + area.height / 2) + 1;
+  try { app.say(await exportScore(app.document, baseName(), {what, format: $("export-format").value, pages, dpi: Number($("export-dpi").value)})); }
+  catch (error) { fail(`Export failed: ${error.message}`); }
 });
+$("save-as").hidden = !canWriteFiles();
 
 $("transpose-interval").replaceChildren(...INTERVALS.map(([label], i) => new Option(label, i)));
 $("transpose-interval").value = "2";
@@ -518,7 +560,7 @@ addEventListener("keydown", event => {
   const key = event.key.length === 1 ? event.key.toLowerCase() : event.key;
   if (event.ctrlKey || event.metaKey) {
     if (event.altKey) return;
-    const command = {s: "save", o: "open", p: "print", z: event.shiftKey ? "redo" : "undo", y: "redo"}[key];
+    const command = {s: event.shiftKey ? "save-as" : "save", o: "open", p: "print", z: event.shiftKey ? "redo" : "undo", y: "redo"}[key];
     if (command && !(field?.matches("textarea, [type=text]") && ["undo", "redo"].includes(command))) {
       event.preventDefault();
       if (!pointer.active) commands[command]();
@@ -578,8 +620,11 @@ addEventListener("keydown", event => {
 addEventListener("dragover", event => event.preventDefault());
 addEventListener("drop", event => {
   event.preventDefault();
-  const [file] = event.dataTransfer.files;
-  if (file) openFile(file);
+  const [file] = event.dataTransfer.files, [item] = event.dataTransfer.items;
+  if (!file) return;
+  // The handle must be asked for at once, before anything else happens.
+  const handle = canWriteFiles() ? item?.getAsFileSystemHandle?.() : null;
+  Promise.resolve(handle).catch(() => null).then(found => openFile(file, found?.kind === "file" ? found : null));
 });
 addEventListener("pagehide", saveRecovery);
 addEventListener("beforeunload", event => { if (history.modified && !canRecover) event.preventDefault(); });
