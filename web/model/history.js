@@ -22,8 +22,9 @@ export class History {
   get redoLabel() { return this.#redo.at(-1)?.label ?? null; }
   get modified() { return this.document !== this.#saved; }
 
-  markSaved() {
-    this.#saved = this.document;
+  // Writing a file takes time: the document may have changed since.
+  markSaved(document = this.document) {
+    this.#saved = document;
     this.#notify();
   }
 

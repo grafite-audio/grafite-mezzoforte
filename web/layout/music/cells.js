@@ -10,7 +10,7 @@ const ACCIDENTAL_GAP = 0.22, DOT_GAP = 0.35, DOT_STEP = glyphs.augmentationDot.b
 const FLAG_GAP = 0.3;      // the tail of a flag needs more air than a head
 const VOICE_GAP = 0.15;    // between heads of voices that cannot share a column
 const RESTS = {"2/1": "restDoubleWhole", "1/1": "restWhole", "1/2": "restHalf", "1/4": "restQuarter",
-  "1/8": "rest8th", "1/16": "rest16th", "1/32": "rest32nd", "1/64": "rest64th"};
+  "1/8": "rest8th", "1/16": "rest16th", "1/32": "rest32nd", "1/64": "rest64th", "1/128": "rest128th", "1/256": "rest256th"};
 
 const headName = ([n, d]) => n === 2 ? "noteheadDoubleWhole" : d === 1 ? "noteheadWhole"
   : d === 2 ? "noteheadHalf" : "noteheadBlack";
@@ -114,7 +114,7 @@ export function planCell(events) {
   const plans = events.map(event => {
     const sound = sounding.find(plan => plan.event === event);
     if (sound) return sound;
-    const name = RESTS[event.measureRest ? "1/1" : event.base.join("/")] ?? "rest64th";
+    const name = RESTS[event.measureRest ? "1/1" : event.base.join("/")] ?? "rest256th";
     const width = glyphs[name].bbox[2];
     // Two equal rests become one, in the middle.
     const position = same ? MIDDLE : restPosition(event, events.filter(other => other !== event));

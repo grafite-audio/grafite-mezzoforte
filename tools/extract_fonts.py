@@ -4,11 +4,15 @@
 This is a development tool: its output is committed, so running Mezzoforte
 does not need it. It requires fontTools and brotli.
 
-    python3 tools/extract_fonts.py --music DIR --text DIR
+    python3 tools/extract_fonts.py [--music DIR] [--text DIR] [--pdf-fonts]
 
 --music  directory with Bravura.otf, Bravura.json and glyphnames.json
          (the SMuFL glyph name table)
 --text   directory with LibertinusSerif-{Regular,Bold,Italic,BoldItalic}.ttf
+--pdf-fonts  only rewrites the .ttf files from the .woff2 ones
+
+PDF files need TrueType fonts without the compression of WOFF2, which a page
+cannot undo. They hold the same characters and no layout tables.
 
 Outlines are written with y pointing down, in font units, so a renderer only
 has to translate and scale. SMuFL metadata keeps its own convention: staff
@@ -29,11 +33,11 @@ timeSig0 timeSig1 timeSig2 timeSig3 timeSig4 timeSig5 timeSig6 timeSig7
 timeSig8 timeSig9 timeSigCommon timeSigCutCommon
 noteheadDoubleWhole noteheadWhole noteheadHalf noteheadBlack augmentationDot
 flag8thUp flag8thDown flag16thUp flag16thDown flag32ndUp flag32ndDown
-flag64thUp flag64thDown
+flag64thUp flag64thDown flag128thUp flag128thDown flag256thUp flag256thDown
 accidentalFlat accidentalNatural accidentalSharp accidentalDoubleSharp
 accidentalDoubleFlat
 restDoubleWhole restWhole restHalf restQuarter rest8th rest16th rest32nd
-rest64th
+rest64th rest128th rest256th
 articAccentAbove articAccentBelow articStaccatoAbove articStaccatoBelow
 articTenutoAbove articTenutoBelow articMarcatoAbove articMarcatoBelow
 fermataAbove fermataBelow repeatDots segno coda
@@ -109,6 +113,19 @@ def music(directory):
          "defaults": defaults, "glyphs": glyphs})
 
 
+def pdf_fonts():
+    for suffix in STYLES.values():
+        font = TTFont(ROOT / f"web/fonts/LibertinusSerif-{suffix}.woff2")
+        font.flavor = None
+        for table in ("GPOS", "GSUB", "GDEF", "gasp", "name"):
+            if table in font:
+                del font[table]
+        font["post"].formatType = 3.0
+        target = ROOT / f"web/fonts/LibertinusSerif-{suffix}.ttf"
+        font.save(target)
+        print(f"{target.relative_to(ROOT)}: {target.stat().st_size} bytes")
+
+
 def text(directory):
     wanted = [c for a, b in TEXT_RANGES for c in range(a, b + 1)]
     styles = {}
@@ -139,8 +156,13 @@ def text(directory):
 
 if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
-    parser.add_argument("--music", type=Path, required=True)
-    parser.add_argument("--text", type=Path, required=True)
+    parser.add_argument("--music", type=Path)
+    parser.add_argument("--text", type=Path)
+    parser.add_argument("--pdf-fonts", action="store_true")
     arguments = parser.parse_args()
-    music(arguments.music)
-    text(arguments.text)
+    if arguments.music:
+        music(arguments.music)
+    if arguments.text:
+        text(arguments.text)
+    if arguments.text or arguments.pdf_fonts:
+        pdf_fonts()

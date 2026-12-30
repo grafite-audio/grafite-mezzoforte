@@ -4,6 +4,7 @@
 // style attributes.
 import font from "../data/music-font.js";
 import textFont from "../data/text-font.js";
+import {styleName} from "./pdf.js";
 
 const NAMESPACE = "http://www.w3.org/2000/svg";
 const node = (tag, attributes, children = []) => ({tag, attributes, children});
@@ -54,6 +55,19 @@ export function treeToMarkup(tree) {
   return tree.children.length
     ? `<${tree.tag}${attributes}>${tree.children.map(treeToMarkup).join("")}</${tree.tag}>`
     : `<${tree.tag}${attributes}/>`;
+}
+
+const usedStyles = item => item.kind === "text" ? [styleName(item)] : item.kind === "group" ? item.items.flatMap(usedStyles) : [];
+
+// A page as an SVG file that needs nothing else. `fonts` gives the text fonts
+// as data URLs, by style; the file holds the ones it uses.
+export function pageToFile(page, fonts, title = "") {
+  const tree = pageToTree(page, {purpose: "export"});
+  const styles = new Set(page.layers.filter(layer => layer.export).flatMap(layer => layer.items.flatMap(usedStyles)));
+  const rules = [...styles].map(style => `@font-face { font-family: '${textFont.family}'; font-weight: ${/bold/i.test(style) ? "bold" : "normal"}; ` +
+    `font-style: ${/italic/i.test(style) ? "italic" : "normal"}; src: url(${fonts[style]}) format('woff2'); }`);
+  tree.children.unshift(...(title ? [node("title", {}, [title])] : []), ...(rules.length ? [node("style", {}, [rules.join("\n")])] : []));
+  return `<?xml version="1.0" encoding="UTF-8"?>\n${treeToMarkup(tree)}\n`;
 }
 
 export function treeToElement(tree, dom) {
