@@ -34,11 +34,11 @@ a scene appears in the browser. *Met.*
 - [x] Open and save `.mezzo` files, with a recovery copy
 - [x] PNG export and PDF through browser print
 - [x] Zoom around the pointer, keyboard access to all commands
-- [ ] Print check in Safari and Firefox
+- [ ] Print check in Firefox
 
 **Exit check:** the print check measures 100 × 100 mm in the PDF; a reopened
 file gives the same page; changing from A4 to Letter keeps the title centred.
-*Met in Chrome (99.998 mm). Safari and Firefox still to be checked.*
+*Met in Chrome (99.998 mm). Firefox still to be checked.*
 
 ## Phase 2: one voice
 
@@ -162,10 +162,9 @@ not have yet; import and quantisation do not.
 | Different PDFs across browsers | Print check sample; direct PDF can move to phase 2 |
 | Graphic regressions | Reference scenes in the tests |
 
-## Open questions
+## Settled questions
 
-| Question | Proposal | Needed for |
-| --- | --- | --- |
-| First repertoire? | Melody with chord symbols, then piano | Phase 2 |
-| Reference browsers? | Chrome and Safari on macOS; Firefox checked | Phase 1 |
-| Project licence? | Same as GRAFITE | First public release |
+| Question | Answer |
+| --- | --- |
+| Reference browsers? | Chrome on macOS; Firefox checked later on macOS and Linux; Safari not planned |
+| Project licence? | LGPL 2.1, the same as GRAFITE |

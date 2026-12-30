@@ -111,6 +111,11 @@ To check another browser by hand, open the sample **Print check**, choose
 - [File format](docs/FILE-FORMAT.md): the `.mezzo` document
 - [Handover](docs/HANDOVER.md): state of the work and how to start again
 
+## Licence
+
+Mezzoforte is free software under the GNU Lesser General Public License,
+version 2.1 ([LICENSE](LICENSE)), like GRAFITE.
+
 ## Third-party material
 
 - Music symbols derive from Bravura, © Steinberg Media Technologies GmbH,

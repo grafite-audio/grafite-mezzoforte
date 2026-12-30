@@ -19,17 +19,18 @@ Read in this order: this file, the [design](DESIGN.md), the plan, then the
 
 - The editor is a web page. A desktop version with wxWidgets was dropped.
 - The interface and all documentation are in English. Conversation is in Italian.
-- Work stays in this folder. The owner will create the repository
-  `grafite-mezzoforte` later: no `git init` until then.
-- The GRAFITE folder next to this one is a reference for look and conventions,
-  read-only. The zip file in this folder belongs to the owner: leave it alone.
+- The reference copy is the git repository `grafite-mezzoforte`, published on
+  GitHub under `grafite-audio`. Each block of work has its own branch, with one
+  commit for each step; the owner pushes and merges.
+- The GRAFITE folder on the owner's Mac is a reference for look and conventions,
+  read-only.
+- The licence is the LGPL 2.1, the same as GRAFITE.
+- Chrome on macOS is the reference browser. The owner will check Firefox, on
+  macOS and Linux, later. Safari is not planned for now.
 - MIDI and quantisation come last, in phase 5.
 - Work goes on in blocks. Each ends with tests, updated documents and a short
   report with the known limits and a proposal for the next block. The owner tries
   it and gives the go-ahead.
-
-Still open: the reference browsers, and the licence of the project (the proposal
-is the one of GRAFITE).
 
 ## Rules the code follows
 
@@ -96,8 +97,8 @@ python3 tools/compare_verovio.py web/samples/small-waltz.mezzo DIR --chrome PATH
 
 ## Known gaps
 
-- Printing was measured only in Chrome (99.998 mm for 100 mm). Safari and Firefox
-  need a run of the **Print check** sample.
+- Printing was measured only in Chrome (99.998 mm for 100 mm). Firefox needs a
+  run of the **Print check** sample.
 - Layout takes about 50 to 100 ms for 500 measures, up from 40 to 60 before the
   signs. Measure again after phase 4; laying out only the systems that changed is
   the next step if editing feels slow.
