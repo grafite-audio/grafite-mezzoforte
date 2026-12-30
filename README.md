@@ -3,11 +3,12 @@
 The GRAFITE music notation editor. It runs in the browser and is written in
 plain JavaScript, with no external libraries and no build step.
 
-**Status: phase 3 and blocks 1 and 2 of phase 4 done.** Mezzoforte writes, edits and prints music with up to two
+**Status: phases 0 to 4 done.** Mezzoforte writes, edits and prints music with up to two
 voices on each staff: notes, chords, ties, tuplets, slurs, dynamics, articulations,
 fingering, lyrics, chord symbols and tempo marks, with titles, free text and
 layers. It copies, transposes and moves notes, and has
-repeats, clef changes and breaks chosen over the whole piece. MusicXML comes next.
+repeats, clef changes and breaks chosen over the whole piece. It exchanges scores with other
+programs through MusicXML and writes PDF, SVG and PNG. MIDI comes next.
 
 ## Run
 
@@ -88,6 +89,19 @@ among the settings of a measure, instrument names in the **Page** tab.
 **Alt+←** and **Alt+→** move the end of a selected slur or hairpin; with Shift, its
 start.
 
+## Save, export and exchange
+
+- **Save** writes to the file you opened, in Chrome and the browsers based on it.
+  The first time it asks where. **Save as…**, or Ctrl/Cmd+Shift+S, asks again.
+  Firefox downloads a new copy each time.
+- **Export…** writes PDF, SVG, PNG, MusicXML or a Mezzoforte file, of the full score,
+  of one part or of every part. A part is a separate score: later changes to the
+  full score do not reach it, so export it again.
+- **Open…** also reads MusicXML: `.musicxml`, `.xml` and `.mxl`. The status line says
+  what had to be left out, such as grace notes. MuseScore is the reference for the
+  exchange.
+- **Print…** uses the print dialog of the browser.
+
 ## Test
 
 You need Node 20 or later. There is nothing to install.
@@ -111,7 +125,7 @@ python3 tests/browser/check.py
 ```
 
 To check another browser by hand, open the sample **Print check**, choose
-**Print or PDF…** and measure the result: the block of staves must be exactly
+**Print…** and measure the result: the block of staves must be exactly
 100 × 100 mm.
 
 ## Layout of the repository
@@ -122,7 +136,8 @@ To check another browser by hand, open the sample **Print check**, choose
 | `web/model/` | Document, validation, operations, undo |
 | `web/layout/` | From document to scene; no browser access |
 | `web/layout/music/` | Voices, beams, stems, spacing, systems, signs |
-| `web/render/` | From scene to SVG and PNG |
+| `web/render/` | From scene to SVG, PNG and PDF |
+| `web/exchange/` | MusicXML, read and written; no browser access |
 | `web/editor/` | Commands, selection, panels, files |
 | `web/main.js` | Editor state and keyboard |
 | `web/data/`, `web/fonts/` | Generated font data and font files |

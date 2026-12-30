@@ -36,7 +36,8 @@ flowchart LR
   end
   S --> V[SVG<br>screen and print]
   S --> C[Canvas<br>PNG]
-  S --> P[PDF<br>direct file, phase 4]
+  S --> P[PDF<br>direct file]
+  D <--> M[MusicXML]
   V -->|a click returns an element id| E
 ```
 
@@ -376,8 +377,29 @@ to lay out only the systems that changed.
 
 Changes that are not saved go to the browser storage shortly after each edit
 and come back at the next start. Only one tab at a time may use the copy, so two
-tabs never overwrite each other; the second one says so. Saving downloads a
-file: a web page cannot know whether the user kept it.
+tabs never overwrite each other; the second one says so.
+
+### Saving
+
+Chrome lets a page write to a file that the user chose. Save then keeps writing to
+it, and asks before it replaces a file that another program has changed since.
+Elsewhere saving downloads a copy, and the page cannot know whether the user kept it.
+An imported MusicXML file is never written over: it becomes a new score.
+
+## Exchange
+
+MusicXML 4.0, partwise. The writer follows the conventions of MuseScore: voices 1 to
+4 for the first staff of a part and 5 to 8 for the second, titles in `<work>`.
+Its output is valid for the W3C schema.
+
+The reader accepts what other programs write, and is lenient: it fills gaps
+with rests, repairs rounded durations and names tuplets that are not marked. What
+the document cannot hold is left out and listed for the user. Line breaks are kept
+only from Mezzoforte files, because other programs write all of theirs. Offsets
+set by hand, layers and free texts do not go through MusicXML.
+
+**Parts** are separate documents. They keep titles, tempo marks and everything of
+their staves, and lose free texts, brackets and forced breaks.
 
 ## Export
 
@@ -386,8 +408,15 @@ file: a web page cannot know whether the user kept it.
 | `.mezzo` | Downloaded file, plus a recovery copy in the browser | 1 |
 | PNG | Scene drawn on a canvas, 150 to 600 DPI, with the resolution recorded in the file; A4 at 300 DPI is 2480 × 3508 pixels | 1 |
 | PDF | Browser print, vector, page size set with `@page` | 1 |
-| PDF | File written directly from the scene | 4 |
-| SVG | One page per file | 4 |
+| PDF | File written directly from the scene, with embedded fonts and searchable text | 4 |
+| SVG | One page per file, with its fonts inside | 4 |
+| MusicXML | Written from the document, not from the scene | 4 |
+
+`web/render/pdf.js` writes the PDF without libraries. Every music symbol is one shared
+shape, and text uses the TrueType files in `web/fonts`, cut down to the characters
+of the document. The same block of staves measures exactly 100 mm. Characters that
+the font lacks become a question mark, and the status line lists them. Text ignores
+kerning, like the widths of the layout.
 
 [`@page` support](https://caniuse.com/css-paged-media) is good in current
 browsers, but the paper size must be checked in each one. The sample

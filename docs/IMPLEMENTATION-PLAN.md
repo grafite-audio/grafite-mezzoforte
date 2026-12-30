@@ -9,7 +9,7 @@ prototype; from phase 2 the editor writes real music.
 | 1 Page | Edit and print pages with text and empty staves | Done in Chrome |
 | 2 One voice | Write and print a melody | Done in Chrome |
 | 3 More voices and signs | Complete piano page | Done in Chrome |
-| 4 Refinement and exchange | MusicXML, direct PDF, better breaks | Blocks 1 and 2 of 3 done |
+| 4 Refinement and exchange | MusicXML, direct PDF, better breaks | Done in Chrome |
 | 5 MIDI | From a performance to a score | |
 
 ## Phase 0: foundations
@@ -90,7 +90,6 @@ Known limits, left for later phases:
 
 - A second voice has no dynamics of its own: marks belong to the staff.
 - Lyrics and fingering cannot be moved by hand.
-- Saving always downloads a new file.
 
 ## Phase 4: refinement and exchange
 
@@ -127,19 +126,29 @@ Known limits:
 - Clef changes are made from the side panel; they cannot be dragged.
 - Copying notes does not copy clefs, repeats or breaks.
 
-Block 3, exchange:
+Block 3, exchange, done in Chrome:
 
-- [ ] MusicXML import and export
-- [ ] Direct PDF, SVG files
-- [ ] Parts extracted from the score
-- [ ] Saving over the opened file, where the browser allows it
+- [x] MusicXML import and export
+- [x] Direct PDF, SVG files
+- [x] Parts extracted from the score
+- [x] Saving over the opened file, where the browser allows it
 
-*Notes.* PDF is one more renderer of the scene: vector paths for the music symbols
-and embedded, subsetted fonts for the text. MusicXML needs the repeats and the clef
-changes of block 2, so it comes after them.
+Known limits:
+
+- Grace notes, ornaments, arpeggios, octave lines, pedal signs and cue sizes are not
+  in the document, so importing leaves them out and says so.
+- Voices after the second are imported but not drawn.
+- Transposing instruments keep their written notes and lose the transposition.
+- Parts have no multi-measure rests.
+- Programs without web fonts, such as Inkscape, show the texts of an SVG file in
+  another font unless Libertinus Serif is installed.
+- Not tried yet: opening our files in MuseScore itself.
 
 **Exit check:** a piece exported to MusicXML and imported again keeps its notes,
-durations, voices and supported signs.
+durations, voices and supported signs. *Met: the samples and 60 random piano pieces
+come back the same. The 453 MusicXML files of MuseScore's own tests can all be opened;
+what they become when exported again is valid for the W3C schema. Verovio and music21
+read our files.*
 
 ## Phase 5: MIDI
 
