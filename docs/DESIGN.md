@@ -158,9 +158,10 @@ millimetres.
 3. **Springs** (`spacing.js`): events that start together, on all staves, share
    a column. Between columns there is an ideal space, from the duration, and a
    minimum, from the shapes.
-4. **Systems** (`systems.js`): measures fill one system at a time; the springs
-   then stretch to the right margin. A last system less than 70% full keeps its
-   natural width.
+4. **Systems** (`systems.js`): the breaks are the cheapest path over the whole
+   piece, where a system costs more the further its springs are from their natural
+   force. Forced breaks limit the choice. The springs then stretch to the right
+   margin. A last system less than 70% full keeps its natural width.
 5. **Drawing** (`shapes.js`): beams need the final positions, so they come here.
 6. **Signs** (`marks.js`): each kind goes outside the ones already there. A
    skyline, the list of boxes drawn so far on the staff, tells how far.
@@ -214,8 +215,15 @@ the final positions.
 - **A change to C major** cancels the old signature with naturals. Other changes
   show only the new one.
 - **The last barline** is final unless the measure says otherwise.
-
-Phase 4 replaces the simple breaking with a choice made over the whole piece.
+- **A clef that changes** is smaller. At the start of a measure it stands before the
+  barline, so at the end of a system it also announces the change.
+- **New signatures** at the start of a system are announced after the last barline of
+  the one before, unless that barline is final.
+- **Repeats that meet** share one barline. Where a system or a new signature comes
+  between them, each has its own, and the start follows the signature.
+- **Endings** stand at one height over the first staff. The bracket closes where the
+  music goes back or stops. Repeats played more than twice show how often.
+- **A page ended by a forced break** is spread only if it was almost full.
 
 ## Fonts
 
@@ -279,8 +287,15 @@ An insertion point shows where the next event goes.
 - **The octave** is the one nearest to the previous note.
 - **A new note follows the key** and the accidentals before it in the measure.
 - **Deleting** leaves rests. In an overfull measure, what sticks out goes away.
-- **Only opened files and shorter time signatures** can give incomplete or
-  overfull measures. They are tinted on screen, never in print.
+- **A new time signature** moves the barlines, not the notes: up to the next
+  signature the music flows into new measures, notes are divided and tied where
+  needed, and notes tied only because of an old barline are joined again. Repeats,
+  clefs, keys and marks go to the measure where their moment falls. If the last new
+  measure is not full, rests complete it and what follows starts later. Measures
+  with a length of their own stay as they are.
+- **Music that cannot flow**, because a tuplet would be cut, stays in its measures.
+  This and opened files are the only sources of incomplete or overfull measures.
+  They are tinted on screen, never in print.
 
 | Key | While writing | With notes selected |
 | --- | --- | --- |
@@ -352,7 +367,8 @@ A click touches a slur only near its curve: its box covers many notes.
 In a first measurement in Node, 500 measures on 12 pages took about 50 to 100 ms
 to lay out, 10 to 15 ms to validate and 6 ms for the command itself. With version
 0.7.0, in 500 measures of eighths, pasting 8 measures takes about 45 ms, moving them
-to the other voice 35 ms and transposing the piece 50 ms. The target
+to the other voice 35 ms and transposing the piece 50 ms.
+Version 0.8.0 adds about 10 ms to the layout; new barlines for all of it take 300 ms. The target
 is less than 50 ms for ten pages. If longer pieces feel slow, the next step is
 to lay out only the systems that changed.
 

@@ -1,4 +1,4 @@
-# The `.mezzo` file format, version 1
+# The `.mezzo` file format, version 2
 
 A `.mezzo` file is UTF-8 JSON. `web/model/document.js` validates it;
 `web/samples` has examples. Unknown fields are kept.
@@ -6,7 +6,7 @@ A `.mezzo` file is UTF-8 JSON. `web/model/document.js` validates it;
 ```json
 {
   "format": "grafite.mezzoforte",
-  "version": 1,
+  "version": 2,
   "page": {
     "width": 210, "height": 297,
     "margins": {"top": 15, "right": 15, "bottom": 15, "left": 15},
@@ -88,8 +88,18 @@ change, and the first measure must have a `time`.
 | --- | --- |
 | `length` | Real length as a fraction, for a pickup or another irregular measure |
 | `barline` | `single`, `double` or `final`, after the measure. Without it, the last measure of the piece gets `final` and the others `single` |
+| `repeatStart` | `true` where a repeated section starts |
+| `repeatEnd` | How often the section that ends here is played, 2 or more. It replaces the `barline` |
+| `ending` | Numbers of a first or second ending, such as `[1]` or `[1, 2]`. Neighbouring measures with the same numbers share one bracket |
+| `break` | `system` or `page`: what starts after this measure |
 
 If the first measure has a `length`, it counts as measure 0.
+
+### `clefs`
+
+Optional list of clef changes: `measure`, `staff`, `onset` (a fraction counted from
+the start of the measure) and `clef`. Each holds up to the next one. The clef of the
+staff itself holds from the beginning.
 
 ### `groups`
 
@@ -142,6 +152,9 @@ are when notes change.
 automatic place. Positive is right and down.
 
 ## Versions
+
+Version 2 added repeats, endings, clef changes and breaks. Files of version 1 are
+read as they are and saved as version 2.
 
 A change that older code would misread raises `version` and adds a migration in
 `web/model/document.js`. Files from a newer version are refused with a clear

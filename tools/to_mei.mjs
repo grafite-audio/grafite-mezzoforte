@@ -3,7 +3,7 @@
 //     node tools/to_mei.mjs score.mezzo score.mei
 //
 // A development tool, not an export. It leaves out free text, chord symbols,
-// brackets, hyphens between syllables, and changes of time or key after the
+// brackets, hyphens between syllables, and repeats, clef changes, and changes of time or key after the
 // first measure.
 import {readFileSync, writeFileSync} from "node:fs";
 import {parseDocument} from "../web/model/document.js";

@@ -9,7 +9,7 @@ prototype; from phase 2 the editor writes real music.
 | 1 Page | Edit and print pages with text and empty staves | Done in Chrome |
 | 2 One voice | Write and print a melody | Done in Chrome |
 | 3 More voices and signs | Complete piano page | Done in Chrome |
-| 4 Refinement and exchange | MusicXML, direct PDF, better breaks | Block 1 of 3 done |
+| 4 Refinement and exchange | MusicXML, direct PDF, better breaks | Blocks 1 and 2 of 3 done |
 | 5 MIDI | From a performance to a score | |
 
 ## Phase 0: foundations
@@ -55,10 +55,7 @@ prints without collisions. *Met in Chrome. A test also looks for collisions in
 
 Known limits, left for later phases:
 
-- A shorter time signature marks the full measures as overfull. It does not move
-  notes to other measures (phase 4).
-- No clef changes inside a piece, and no warning signatures at the end of a
-  system (phase 4).
+None left: phase 4 has closed them.
 
 ## Phase 3: more voices and signs
 
@@ -114,18 +111,21 @@ Known limits:
 - Slurs and hairpins cannot join two staves.
 - Selected notes are transposed without a change of key signature.
 
-Block 2, form and breaks:
+Block 2, form and breaks, done in Chrome:
 
-- [ ] Repeats and endings
-- [ ] Clef changes inside a piece
-- [ ] Clef, key and time announced at the end of a system
-- [ ] Notes moved to other measures when the time signature changes
-- [ ] Breaks chosen over the whole piece, forced system and page breaks
+- [x] Repeats and endings
+- [x] Clef changes inside a piece
+- [x] Clef, key and time announced at the end of a system
+- [x] Notes moved to other measures when the time signature changes
+- [x] Breaks chosen over the whole piece, forced system and page breaks
 
-*Notes.* Clefs now belong to the staff and need a list of changes by measure and
-onset; `interpret.js` and `noteAtPosition` are the places that ask for the clef.
-Better breaks replace only `breakSystems`: a shortest path over the possible breaks,
-with the stretch of the springs as cost.
+Known limits:
+
+- No segno, coda, D.C. or D.S. as signs: write them as words.
+- Breaks look at systems only. Pages are still filled one after the other.
+- Endings are drawn once, over the first staff.
+- Clef changes are made from the side panel; they cannot be dragged.
+- Copying notes does not copy clefs, repeats or breaks.
 
 Block 3, exchange:
 

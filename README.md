@@ -3,10 +3,11 @@
 The GRAFITE music notation editor. It runs in the browser and is written in
 plain JavaScript, with no external libraries and no build step.
 
-**Status: phase 3 and block 1 of phase 4 done.** Mezzoforte writes, edits and prints music with up to two
+**Status: phase 3 and blocks 1 and 2 of phase 4 done.** Mezzoforte writes, edits and prints music with up to two
 voices on each staff: notes, chords, ties, tuplets, slurs, dynamics, articulations,
 fingering, lyrics, chord symbols and tempo marks, with titles, free text and
-layers. It copies, transposes and moves notes. Repeats and MusicXML come next.
+layers. It copies, transposes and moves notes, and has
+repeats, clef changes and breaks chosen over the whole piece. MusicXML comes next.
 
 ## Run
 
@@ -54,6 +55,18 @@ holds the settings of the page at any time.
   length. Otherwise nothing changes, and the status line says why.
 - **Transpose…** moves the selected notes, or the whole piece with its key
   signatures, by an interval. Chord symbols follow.
+
+## Shape the piece
+
+Click a measure beside its notes, or select notes in it. The side panel then has:
+
+- **Time signature**: the music flows into the new measures, up to the next
+  signature. If a tuplet would be cut, the notes stay in their measures.
+- **Clef from here on**: changes the clef from the selected note, or from the start
+  of the measure.
+- **Repeat starts here** and **Repeat ends here**, with how often it is played.
+- **Ending**: `1`, `1, 2` or `1-3`. Select notes in all its measures first.
+- **After this measure**: a new system or a new page.
 
 ## Add signs
 
