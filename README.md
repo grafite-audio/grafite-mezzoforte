@@ -35,6 +35,10 @@ not load JavaScript modules that way.
 - **Select** and **Write** are the two modes. **Esc** goes to the first, **N** to the second.
 - **?** opens the help, with a search. It can stay open while you work.
 
+- **View** arranges the pages one under the other, side by side or two at a time. The button
+  with the four corners shows whole pages in full screen, for playing: turn them with a
+  click, the arrows, Space or a pedal that sends these keys.
+
 The buttons to play and record are only a place kept free: they do nothing yet.
 
 ## Write a melody

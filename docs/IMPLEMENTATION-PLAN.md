@@ -10,7 +10,7 @@ prototype; from phase 2 the editor writes real music.
 | 2 One voice | Write and print a melody | Done in Chrome |
 | 3 More voices and signs | Complete piano page | Done in Chrome |
 | 4 Refinement and exchange | MusicXML, direct PDF, better breaks | Done in Chrome |
-| 5 Window, views, MIDI | An editor that is comfortable to use, and reads MIDI | Block 1 done |
+| 5 Window, views, MIDI | An editor that is comfortable to use, and reads MIDI | Blocks 1 and 2 done |
 
 ## Phase 0: foundations
 
@@ -184,10 +184,16 @@ Known limits:
 - Templates are fixed. Users cannot add their own.
 - The instruments can be chosen only before the first note.
 
-Block 2, views:
+Block 2, views, done in Chrome:
 
-- [ ] Pages one under the other, side by side, or two at a time
-- [ ] Full screen for playing, with pages turned by a click or the arrows
+- [x] Pages one under the other, side by side, or two at a time
+- [x] Full screen for playing, with pages turned by a click or the arrows
+
+Known limits:
+
+- In full screen, pages are always whole. On a small screen, larger music needs a smaller page
+  size or a larger staff.
+- Not tried with a real pedal.
 
 Block 3, MIDI. Quantisation is left to GRAFITE. Mezzoforte reads music that already fits a
 grid, from a file or, with the same code, from a stream of GRAFITE.

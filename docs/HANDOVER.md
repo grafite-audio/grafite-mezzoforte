@@ -1,18 +1,18 @@
 # Handover
 
 Where development stopped, and what someone needs to start again without the
-conversations that led here. State of 31 December 2026, version 0.11.0. Update this
+conversations that led here. State of 31 December 2026, version 0.12.0. Update this
 file at the end of every block of work.
 
 ## Where things stand
 
-Phases 0 to 4 are done, and so is block 1 of phase 5. Phase 4 brought the clipboard,
+Phases 0 to 4 are done, and so are blocks 1 and 2 of phase 5. Phase 4 brought the clipboard,
 transposition, repeats, clef changes, breaks over the whole piece, MusicXML, PDF and
 parts. A review of version 0.9.0 with 654 real scores followed: quick note entry in long
 scores, pages that are better filled, hairpins tied to time, grace notes, ornaments,
 joined rests. Phase 5 began with the owner's remarks on the window: palettes, tabs, modes,
-help, templates. Nothing is half finished: the tests pass and the documents match the
-code. Next come the ways to see the pages and MIDI, blocks 2 and 3 of phase 5 of the
+help, templates, then views and full screen. Nothing is half finished: the tests pass and the documents match the
+code. Next comes MIDI, block 3 of phase 5 of the
 [implementation plan](IMPLEMENTATION-PLAN.md). The owner is still collecting remarks.
 
 Read in this order: this file, the [design](DESIGN.md), the plan, then the
@@ -85,6 +85,7 @@ Read in this order: this file, the [design](DESIGN.md), the plan, then the
 | Tabs on the right | `web/editor/properties.js` |
 | Fields and buttons of both | `web/editor/widgets.js` |
 | New scores | `web/editor/templates.js`; their window in `start.js` |
+| Arrangement of the pages, full screen | `web/editor/view.js`, `perform.js` |
 | Menus, help window | `web/editor/menus.js`; the help text is in `web/index.html` |
 | Keys outside note entry, status line | `web/main.js` |
 
@@ -122,6 +123,7 @@ python3 tools/compare_verovio.py web/samples/small-waltz.mezzo DIR --chrome PATH
 - `writeEvents` removes the spans of notes that leave a voice. A command that
   moves notes puts them back at the end.
 - `dialog[open]` also matches the help, which must not stop the keys: use `dialog:modal`.
+- While an element is in full screen, nothing outside it can take the focus.
 - The `close` event of a dialog comes a moment after its button was clicked.
 - Ids of removed elements are free again. A command that removes something, writes
   music and then puts it back must give it a new id.

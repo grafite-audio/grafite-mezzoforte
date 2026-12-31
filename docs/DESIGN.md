@@ -284,6 +284,11 @@ holds the document, the mode and the view.**
 
 Both panels can be closed, and the browser remembers it.
 
+**Views.** The arrangement of the pages is only a matter of style sheets: every command works
+on the page under the pointer, wherever it is. Full screen (`perform.js`) is apart from the
+editor. It shows the pages as they print, one or two depending on the shape of the
+screen, takes all the keys for itself and asks the browser to keep the screen on.
+
 | Gesture | Effect |
 | --- | --- |
 | Click, Shift+click, rubber band | Select, add, select an area |

@@ -47,14 +47,22 @@
         <button type="button" id="show-palette" data-command="toggle-palette" role="menuitemcheckbox" aria-checked="true">Palettes, on the left</button>
         <button type="button" id="show-properties" data-command="toggle-properties" role="menuitemcheckbox" aria-checked="true">Properties, on the right</button>
         <hr>
+        <button type="button" id="arrange-column" data-command="arrange-column" role="menuitemradio" aria-checked="true">Pages one under the other</button>
+        <button type="button" id="arrange-row" data-command="arrange-row" role="menuitemradio" aria-checked="false">Pages side by side</button>
+        <button type="button" id="arrange-pairs" data-command="arrange-pairs" role="menuitemradio" aria-checked="false">Two pages at a time</button>
+        <hr>
         <button type="button" data-command="zoom-in">Zoom in<kbd>+</kbd></button>
         <button type="button" data-command="zoom-out">Zoom out<kbd>−</kbd></button>
         <button type="button" data-command="zoom-fit">Fit width</button>
+        <button type="button" data-command="zoom-page">Fit whole page</button>
+        <hr>
+        <button type="button" data-command="perform">Full screen, for playing</button>
       </div>
     </div>
     <div class="group">
       <select id="zoom" aria-label="Zoom">
         <option value="fit">Fit width</option>
+        <option value="page">Whole page</option>
         <option value="0.5">50%</option>
         <option value="0.75">75%</option>
         <option value="1" selected>100%</option>
@@ -63,6 +71,7 @@
         <option value="4">400%</option>
       </select>
     </div>
+    <button type="button" class="symbol" data-command="perform" aria-label="Full screen, for playing" title="Full screen, for playing"><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M2.5 6V2.5H6M10 2.5h3.5V6M13.5 10v3.5H10M6 13.5H2.5V10"/></svg></button>
     <button type="button" class="symbol" data-command="help" aria-label="Help" title="Help (?)">?</button>
     <span id="file-name"></span>
   </header>
@@ -122,7 +131,9 @@
           <div><dt>Left</dt><dd>What you can write, in four palettes: Notes, Signs, Text, Measures. Click the open palette again to close it</dd></div>
           <div><dt>Right</dt><dd>What you can change: the selection, the score, the page, the layers. The Selection tab opens when you select something</dd></div>
           <div><dt>Select, Write</dt><dd>Esc goes to Select, N to Write. A click on a duration starts writing too, if nothing is selected</dd></div>
-          <div><dt>View</dt><dd>Shows or hides the panels and changes the zoom</dd></div>
+          <div><dt>View</dt><dd>Shows or hides the panels, arranges the pages and changes the zoom</dd></div>
+          <div><dt>Full screen</dt><dd>Whole pages for playing, two if there is room. Turn them with a click (on the left third, back), the arrows, Space, Page Up and Page Down, or a pedal that sends these keys. Esc leaves</dd></div>
+          <div><dt>Page Up, Page Down</dt><dd>With the pages side by side, go to the page before or after</dd></div>
           <div><dt>?</dt><dd>Opens and closes this window. It can stay open while you write, and its title bar moves it</dd></div>
         </dl>
       </section>
@@ -262,6 +273,10 @@
       </div>
     </form>
   </dialog>
+  <div id="perform" aria-label="Score, full screen" hidden>
+    <div></div>
+    <div><button type="button">Close</button><span aria-live="polite"></span></div>
+  </div>
   <div id="print-area"></div>
 </body>
 </html>

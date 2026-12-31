@@ -4,16 +4,18 @@ import {draw, pageToTree, treeToElement} from "../render/svg.js";
 
 export const SCREEN_PIXELS_PER_MM = 96 / 25.4;   // CSS defines 96 pixels per inch
 const MIN_ZOOM = 0.25, MAX_ZOOM = 8;
+const SCROLL_BAR = 16;
 const node = (tag, attributes) => ({tag, attributes, children: []});
 
 export class PageView {
   #drawn = [];
   scene = null;
-  zoom = 1;          // a number, or "fit" for the width of the window
+  zoom = 1;          // a number, "fit" for the width of the window or "page" for whole pages
+  arrangement = "column";      // or "row", or "pairs"
 
   constructor(container) {
     this.container = container;
-    new ResizeObserver(() => { if (this.zoom === "fit") this.#resize(); }).observe(container);
+    new ResizeObserver(() => { if (typeof this.zoom === "string") this.#resize(); }).observe(container);
   }
 
   get pages() { return [...this.container.children]; }
@@ -46,11 +48,25 @@ export class PageView {
   }
 
   get scale() {
-    if (this.zoom !== "fit") return this.zoom * SCREEN_PIXELS_PER_MM;
-    const style = getComputedStyle(this.container);
-    const room = this.container.clientWidth - parseFloat(style.paddingLeft) - parseFloat(style.paddingRight);
-    return Math.max(room / this.scene.pages[0].width, MIN_ZOOM * SCREEN_PIXELS_PER_MM);
+    if (typeof this.zoom === "number") return this.zoom * SCREEN_PIXELS_PER_MM;
+    const style = getComputedStyle(this.container), gap = parseFloat(style.columnGap);
+    const [{width, height}, second] = this.scene.pages, across = this.arrangement === "pairs" && second ? 2 : 1;
+    // The free room without scroll bars, which depend on the answer.
+    const wide = this.container.offsetWidth - parseFloat(style.paddingLeft) - parseFloat(style.paddingRight) - (across - 1) * gap - SCROLL_BAR;
+    const high = this.container.offsetHeight - parseFloat(style.paddingTop) - parseFloat(style.paddingBottom) - SCROLL_BAR;
+    return Math.max(this.zoom === "page" ? Math.min(wide / (width * across), high / height) : wide / (width * across), MIN_ZOOM * SCREEN_PIXELS_PER_MM);
   }
+
+  // Keeps the page in view where it can.
+  arrange(arrangement) {
+    const area = this.container.getBoundingClientRect();
+    const index = this.scene ? this.nearestPage(area.left + area.width / 2, area.top + area.height / 2) : 0;
+    this.arrangement = arrangement;
+    this.container.dataset.arrangement = arrangement;
+    this.#resize();
+    if (this.scene) this.goTo(index);
+  }
+  goTo(index) { this.pages[index]?.scrollIntoView({block: "start", inline: "center"}); }
 
   #resize() {
     if (!this.scene) return;
@@ -67,16 +83,16 @@ export class PageView {
     const area = this.container.getBoundingClientRect();
     clientX ??= area.left + area.width / 2;
     clientY ??= area.top + area.height / 2;
-    const index = this.nearestPage(clientY);
+    const index = this.nearestPage(clientX, clientY);
     const point = this.toPage(index, clientX, clientY);
-    this.zoom = zoom === "fit" ? zoom : Math.min(MAX_ZOOM, Math.max(MIN_ZOOM, zoom));
+    this.zoom = typeof zoom === "string" ? zoom : Math.min(MAX_ZOOM, Math.max(MIN_ZOOM, zoom));
     this.#resize();
     const rect = this.pages[index].getBoundingClientRect();
     this.container.scrollBy(rect.left + point.x * this.scale - clientX, rect.top + point.y * this.scale - clientY);
   }
 
-  nearestPage(clientY) {
-    const distance = rect => Math.max(rect.top - clientY, clientY - rect.bottom, 0);
+  nearestPage(clientX, clientY) {
+    const distance = rect => Math.hypot(Math.max(rect.left - clientX, clientX - rect.right, 0), Math.max(rect.top - clientY, clientY - rect.bottom, 0));
     const distances = this.pages.map(page => distance(page.getBoundingClientRect()));
     return distances.indexOf(Math.min(...distances));
   }

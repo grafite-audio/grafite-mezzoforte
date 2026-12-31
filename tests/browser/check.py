@@ -357,6 +357,64 @@ def check_window(page, url, shot):
     page.click("[data-choice=notes]")
     assert page.is_visible("#palette")
 
+    # Pages one under the other, side by side, two at a time.
+    new_score(page)
+    choose(page, "page")
+    page.locator("aside label.field", has_text="Blank pages").locator("input").fill("5")
+    press("Tab")
+    boxes = lambda: [page.locator(".page").nth(i).bounding_box() for i in range(5)]
+    run_command(page, "zoom-page")
+    area = page.locator("#pages").bounding_box()
+    assert all(b["height"] < area["height"] and b["width"] < area["width"] for b in boxes())
+    first, second, *_ = boxes()
+    assert second["y"] > first["y"] + first["height"] and second["x"] == first["x"]
+    run_command(page, "arrange-row")
+    first, second, *_ = boxes()
+    assert second["x"] > first["x"] + first["width"] and second["y"] == first["y"]
+    page.locator("#pages").focus()
+    press("PageDown"); press("PageDown")
+    third = boxes()[2]
+    near(third["x"] + third["width"] / 2, area["x"] + area["width"] / 2, 2, "page 3 in the middle")
+    page.mouse.move(area["x"] + 300, area["y"] + 300)
+    page.mouse.wheel(0, 200)
+    page.wait_for_timeout(150)
+    assert boxes()[2]["x"] < third["x"] - 100
+    run_command(page, "arrange-pairs")
+    first, second, third, *_ = boxes()
+    assert second["y"] == first["y"] and third["y"] > first["y"] and third["x"] == first["x"]
+    shot("pairs")
+    # A click still finds the page under it, in the second column too.
+    add_text(page, "Free text")
+    page.locator("#pages").evaluate("e => e.scrollTo(0, 0)")
+    second = boxes()[1]
+    page.mouse.click(second["x"] + 60, second["y"] + 90)
+    page.keyboard.type("Due")
+    press(f"{CTRL}+Enter")
+    text = page.locator('.page [data-id="t1"]').bounding_box()
+    near(text["x"], second["x"] + 60, 6, "text on page 2")
+
+    # Full screen for playing: two pages, turned by keys and clicks.
+    run_command(page, "perform")
+    page.wait_for_timeout(400)
+    count = lambda: page.inner_text("#perform span")
+    assert page.evaluate("Boolean(document.fullscreenElement)") and count() == "1–2 / 5", count()
+    shot("perform")
+    press("PageDown")
+    assert count() == "3–4 / 5", count()
+    page.mouse.click(1000, 500)
+    assert count() == "5 / 5", count()
+    press("ArrowRight")
+    page.mouse.click(100, 500)
+    assert count() == "3–4 / 5", count()
+    press("n")                          # the keys of the editor sleep
+    press("Escape")
+    page.wait_for_timeout(300)
+    assert not page.is_visible("#perform") and not pressed("#notes") and focus() == "pages"
+    assert not page.evaluate("Boolean(document.fullscreenElement)")
+    run_command(page, "arrange-column")
+    run_command(page, "zoom-fit")
+    page.select_option("#zoom", "1")
+
     # Help: search, and writing with the window open.
     new_score(page, "single")
     page.locator("#pages").focus()

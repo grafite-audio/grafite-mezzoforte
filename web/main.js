@@ -15,6 +15,7 @@ import {moveNotes} from "./editor/move.js";
 import {clearMeasure} from "./editor/measures.js";
 import {createHelp, createMenus} from "./editor/menus.js";
 import {createPalettes} from "./editor/palettes.js";
+import {createPerform} from "./editor/perform.js";
 import {createProperties} from "./editor/properties.js";
 import {SignWriter} from "./editor/sign-writer.js";
 import {deleteSigns, findSign, moveEnd, moveSigns, placeOfSign, toggleArticulation, toggleHairpin, toggleSlur} from "./editor/signs.js";
@@ -342,7 +343,7 @@ function addText(role) {
   const index = Number.isInteger(item.page) ? item.page - 1 : item.page === "all" ? 0 : 1;
   const page = app.view.pages[index];
   if (!page) return fail("This text starts on page 2, which does not exist yet.");
-  page.scrollIntoView({block: item.anchor.v === "margin-top" ? "start" : "end"});
+  page.scrollIntoView({block: item.anchor.v === "margin-top" ? "start" : "end", inline: "center"});
   app.editText(item, index);
 }
 
@@ -516,6 +517,11 @@ const commands = {
   "zoom-in": () => zoomStep(1),
   "zoom-out": () => zoomStep(-1),
   "zoom-fit": () => app.setZoom("fit"),
+  "zoom-page": () => app.setZoom("page"),
+  "arrange-column": () => arrange("column"),
+  "arrange-row": () => arrange("row"),
+  "arrange-pairs": () => arrange("pairs"),
+  perform: () => perform(app.view.scene.pages, pageInView()),
   async open() {
     if (!canWriteFiles()) { $("file").click(); return; }
     try {
@@ -555,7 +561,7 @@ async function openSample(sample) {
   } catch (error) { fail(`Cannot open the sample: ${error.message}`); }
 }
 $("zoom").addEventListener("change", event =>
-  app.setZoom(event.target.value === "fit" ? "fit" : Number(event.target.value)));
+  app.setZoom(Number(event.target.value) || event.target.value));
 // Images are for single pages, and only PNG has a resolution.
 function showExportFields() {
   const format = $("export-format").value;
@@ -567,10 +573,9 @@ $("export-cancel").addEventListener("click", () => $("export-dialog").close("can
 $("export-dialog").addEventListener("close", async event => {
   if (event.target.returnValue !== "export") return;
   event.target.returnValue = "";
-  const area = $("pages").getBoundingClientRect();
   const what = $("export-what").value;
   // The page in view is a page of the score: parts have pages of their own.
-  const pages = $("export-pages").value === "all" || what !== "score" ? "all" : app.view.nearestPage(area.top + area.height / 2) + 1;
+  const pages = $("export-pages").value === "all" || what !== "score" ? "all" : pageInView() + 1;
   try { app.say(await exportScore(app.document, baseName(), {what, format: $("export-format").value, pages, dpi: Number($("export-dpi").value)})); }
   catch (error) { fail(`Export failed: ${error.message}`); }
 });
@@ -664,6 +669,7 @@ addEventListener("keydown", event => {
   } else if (key === "t") addText("free");
   else if (key === "n") commands.notes();
   else if (key === "?") commands.help();
+  else if (["PageDown", "PageUp"].includes(key) && app.view.arrangement === "row") app.view.goTo(pageInView() + (key === "PageDown" ? 1 : -1));
   else if (key === "j") selectNext(1);
   else if (key === "k") selectNext(-1);
   else if (key === "+" || key === "=") zoomStep(1);
@@ -686,18 +692,38 @@ addEventListener("drop", event => {
 addEventListener("pagehide", saveRecovery);
 addEventListener("beforeunload", event => { if (history.modified && !canRecover) event.preventDefault(); });
 
-// What this browser remembers of the panels.
+const pageInView = () => {
+  const area = $("pages").getBoundingClientRect();
+  return app.view.nearestPage(area.left + area.width / 2, area.top + area.height / 2);
+};
+function arrange(arrangement) {
+  app.view.arrange(arrangement);
+  for (const name of ["column", "row", "pairs"]) $(`arrange-${name}`).setAttribute("aria-checked", String(name === arrangement));
+  remember();
+}
+const perform = createPerform($("perform"), index => { app.view.goTo(index); $("pages").focus({preventScroll: true}); });
+// Side by side, the wheel moves along the row unless the pages are taller than the window.
+$("pages").addEventListener("wheel", event => {
+  const area = $("pages");
+  if (app.view.arrangement !== "row" || event.ctrlKey || event.metaKey || event.shiftKey || Math.abs(event.deltaX) > Math.abs(event.deltaY) ||
+    area.scrollHeight > area.clientHeight) return;
+  event.preventDefault();
+  area.scrollLeft += event.deltaY;
+}, {passive: false});
+
+// What this browser remembers of the panels and of the pages.
 function remember() {
-  try { localStorage.setItem("mezzoforte.panels", JSON.stringify(app.shown)); } catch { /* not essential */ }
+  try { localStorage.setItem("mezzoforte.panels", JSON.stringify({...app.shown, arrangement: app.view.arrangement})); } catch { /* not essential */ }
 }
 const start = createStart($("start-dialog"), {create: score => { if (mayDiscard()) open(score, {saved: true}); }, open: () => commands.open(), sample: openSample});
 const help = createHelp($("help"));
 createMenus();
 open(createScore({template: "blank"}));
 try {
-  const {palette = true, properties: right = true} = JSON.parse(localStorage.getItem("mezzoforte.panels")) ?? {};
+  const {palette = true, properties: right = true, arrangement = "column"} = JSON.parse(localStorage.getItem("mezzoforte.panels")) ?? {};
   app.show("palette", palette);
   app.show("properties", right);
+  if (["row", "pairs"].includes(arrangement)) arrange(arrangement);
 } catch { /* the panels stay open */ }
 preparePrinting(() => app.view.scene);
 loadFonts().catch(() => {});
