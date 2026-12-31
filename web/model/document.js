@@ -1,9 +1,9 @@
 // The document holds only what the user decided. Everything that can be
 // computed (positions, beams, line breaks) belongs to the layout.
-import {isFraction, multiply, notated, compare} from "./fraction.js";
+import {add, isFraction, multiply, notated, compare} from "./fraction.js";
 
 export const FORMAT = "grafite.mezzoforte";
-export const VERSION = 2;
+export const VERSION = 3;
 
 export const PAGE_SIZES = {
   A3: [297, 420], A4: [210, 297], A5: [148, 210], Letter: [215.9, 279.4],
@@ -14,7 +14,9 @@ export const MUSIC_LAYERS = ["staves", "music", "annotations"];
 export const CLEFS = ["G2", "F4", "C3", "C4", "percussion"];
 export const BREAKS = ["system", "page"];
 export const ARTICULATIONS = ["staccato", "tenuto", "accent", "marcato", "fermata"];
-export const MARK_TYPES = ["dynamic", "direction", "chord", "tempo"];
+// Hairpins are marks that also say when they end.
+export const HAIRPINS = ["crescendo", "diminuendo"];
+export const MARK_TYPES = ["dynamic", "direction", "chord", "tempo", ...HAIRPINS];
 export const TEXT_ROLES = ["title", "subtitle", "composer", "lyricist", "copyright", "free"];
 
 export function createDocument({size = "A4", landscape = false} = {}) {
@@ -223,6 +225,7 @@ export function validateDocument(doc) {
     places.add(place);
   }
 
+  const measureOrder = new Map([...measureIds].map((id, i) => [id, i]));
   const spanTargets = new Set();
   const tuplets = new Set();
   const slots = new Set();
@@ -295,7 +298,7 @@ export function validateDocument(doc) {
   }
   for (const [span, path] of objects(doc.spans, "spans")) {
     check(typeof span.id === "string", path, "needs an id");
-    check(["tie", "slur", "crescendo", "diminuendo"].includes(span.type), `${path}.type`, "unknown type");
+    check(["tie", "slur"].includes(span.type), `${path}.type`, "unknown type");
     for (const end of ["from", "to"])
       check(spanTargets.has(span[end]), `${path}.${end}`, "unknown event or note");
     check([undefined, "up", "down"].includes(span.side), `${path}.side`, 'must be "up" or "down"');
@@ -308,7 +311,12 @@ export function validateDocument(doc) {
     check(isFraction(mark.onset) && compare(mark.onset, [0, 1]) >= 0, `${path}.onset`, "must be a reduced fraction, zero or more");
     checkOffset(mark, path);
     if (!check(MARK_TYPES.includes(mark.type), `${path}.type`, "unknown type")) continue;
-    if (mark.type === "dynamic") check(/^[pmfsrz]{1,6}$/.test(mark.text), `${path}.text`, "must use the letters p, m, f, s, r and z");
+    if (HAIRPINS.includes(mark.type)) {
+      const {until} = mark;
+      if (!check(isObject(until) && measureIds.has(until?.measure) && isFraction(until.onset), `${path}.until`, "must be a moment: a measure and an onset")) continue;
+      const [from, to] = [mark, until].map(({measure}) => measureOrder.get(measure));
+      check(isFraction(mark.onset) && (to > from || (to === from && compare(until.onset, mark.onset) > 0)), `${path}.until`, "must come after the start");
+    } else if (mark.type === "dynamic") check(/^[pmfsrz]{1,6}$/.test(mark.text), `${path}.text`, "must use the letters p, m, f, s, r and z");
     else if (mark.type !== "tempo") check(isLabel(mark.text, 200), `${path}.text`, "must be 1 to 200 characters");
     else {
       const metronome = mark.beat !== undefined || mark.bpm !== undefined;
@@ -329,11 +337,34 @@ export class DocumentError extends Error {
   }
 }
 
+// Up to version 2 a hairpin was a span from one event to another. It becomes a
+// mark from the start of the first to the end of the second.
+function hairpinsToMarks(doc) {
+  const isHairpin = span => HAIRPINS.includes(span?.type);
+  if (!Array.isArray(doc.spans) || !doc.spans.some(isHairpin) || !Array.isArray(doc.voices)) return doc;
+  const places = new Map();
+  for (const voice of doc.voices) {
+    let onset = [0, 1];
+    for (const event of Array.isArray(voice?.events) ? voice.events : []) {
+      if (!isObject(event) || !isFraction(event.dur) || (event.ratio !== undefined && !isFraction(event.ratio))) continue;
+      const end = add(onset, soundingDuration(event));
+      for (const {id} of [event, ...Array.isArray(event.notes) ? event.notes.filter(isObject) : []]) places.set(id, {voice, onset, end});
+      onset = end;
+    }
+  }
+  const marks = doc.spans.filter(isHairpin).flatMap(({id, type, from, to, offset}) => {
+    const a = places.get(from), b = places.get(to);
+    return a && b ? [{id, type, measure: a.voice.measure, staff: a.voice.staff, onset: a.onset, until: {measure: b.voice.measure, onset: b.end}, ...(offset && {offset})}] : [];
+  });
+  return {...doc, spans: doc.spans.filter(span => !isHairpin(span)), marks: [...Array.isArray(doc.marks) ? doc.marks : [], ...marks]};
+}
+
 // MIGRATIONS[n] turns a version n document into version n + 1.
 const MIGRATIONS = {
   // Version 2 adds repeats, endings, clef changes and breaks. Older code would
   // ignore them, so the number changed; the old fields did not.
   1: doc => ({...doc, version: 2}),
+  2: doc => ({...hairpinsToMarks(doc), version: 3}),
 };
 
 export function parseDocument(text) {

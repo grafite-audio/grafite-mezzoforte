@@ -53,11 +53,12 @@ export function writeMusicXml(document) {
   let divisions = 1;
   const fit = ([, d]) => { const need = d / gcd(d, 4); divisions = divisions / gcd(divisions, need) * need; };
   for (const {length} of measures) fit(length);
-  for (const item of [...marks, ...document.clefs ?? []]) fit(item.onset);
+  for (const item of [...marks, ...document.clefs ?? []]) { fit(item.onset); if (item.until) fit(item.until.onset); }
   for (const voice of document.voices) for (const {onset, duration} of timeline(voice.events, ZERO)) { fit(onset); fit(duration); }
   const ticks = ([n, d]) => n * 4 * divisions / d;
 
-  // Where every event is, to order the ends of slurs and hairpins.
+  const indexOf = new Map(measures.map(({id}, i) => [id, i])), rowOf = new Map(staves.map(({id}, i) => [id, i]));
+  // Where every event is, to order the ends of slurs.
   const places = new Map();
   measures.forEach((measure, index) => staves.forEach((staff, row) => [1, 2, 3, 4].forEach(number => {
     const voice = find(measure.id, staff.id, number);
@@ -70,15 +71,10 @@ export function writeMusicXml(document) {
 
   const drawPart = (part, first) => {
     const rows = part.staves.map((_, i) => first + i);
-    const spans = document.spans.filter(span => span.type !== "tie").map(span => ({...span, from: places.get(span.from), to: places.get(span.to)}))
+    const slurs = document.spans.filter(span => span.type === "slur").map(span => ({...span, from: places.get(span.from), to: places.get(span.to)}))
       .filter(({from, to}) => rows.includes(from.row) && rows.includes(to.row) && isBefore(from, to) < 0);
-    const slurs = spans.filter(span => span.type === "slur"), wedges = spans.filter(span => span.type !== "slur").map(span => {
-      // A hairpin lasts to the end of its last note, but stops before a
-      // dynamic that stands there.
-      const {to} = span, meets = marks.some(mark => mark.type === "dynamic" && mark.staff === staves[to.row].id &&
-        mark.measure === measures[to.measure].id && compare(mark.onset, to.onset) === 0);
-      return {...span, to: {...to, onset: meets ? to.onset : to.end}};
-    });
+    const wedges = marks.filter(mark => mark.until && rows.includes(rowOf.get(mark.staff))).map(({id, type, staff, measure, onset, until}) =>
+      ({id, type, from: {row: rowOf.get(staff), measure: indexOf.get(measure), onset}, to: {measure: indexOf.get(until.measure), onset: until.onset}}));
     const slurNumbers = numbered(slurs), wedgeNumbers = numbered(wedges);
     const slursAt = new Map();
     for (const {id, from, to, side} of slurs) for (const [place, type] of [[to, "stop"], [from, "start"]])
@@ -117,7 +113,7 @@ export function writeMusicXml(document) {
           if (to.measure === index) direction(to.onset, "below", [el("wedge", {type: "stop", number: wedgeNumbers.get(id)})]);
           if (from.measure === index) direction(from.onset, "below", [el("wedge", {type, number: wedgeNumbers.get(id)})]);
         }
-        for (const mark of marks.filter(mark => mark.measure === measure.id && mark.staff === staff.id)) {
+        for (const mark of marks.filter(mark => mark.measure === measure.id && mark.staff === staff.id && !mark.until)) {
           const {onset} = mark;
           if (mark.type === "dynamic") direction(onset, "below", [el("dynamics", {}, DYNAMICS.has(mark.text) ? el(mark.text) : el("other-dynamics", {}, mark.text))]);
           else if (mark.type === "direction") direction(onset, "below", [el("words", {"font-style": "italic"}, mark.text)]);

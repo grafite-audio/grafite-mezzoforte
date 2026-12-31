@@ -1,19 +1,19 @@
 // Signs around the notes, as lists of operations. No browser access.
 //
-// Marks (dynamics, words, chord symbols, tempo) stand at a moment of a staff
-// and stay there when notes change. Spans (slurs, hairpins) join two events
-// and go away with them. Articulations, lyrics and fingering belong to notes.
+// Marks (dynamics, hairpins, words, chord symbols, tempo) stand at a moment of
+// a staff and stay there when notes change. Slurs join two events and go away
+// with them. Articulations, lyrics and fingering belong to notes.
 import {nextId} from "../model/document.js";
-import {compare} from "../model/fraction.js";
+import {compare, fraction} from "../model/fraction.js";
 import {measureContexts, staffList, voiceFinder} from "../model/music.js";
-import {eventIds, locate} from "./notes.js";
+import {eventIds, eventsAt, locate, tracksOf} from "./notes.js";
 
 export const DYNAMICS = ["pp", "p", "mp", "mf", "f", "ff", "sfz", "fp"];
 const tidy = value => Math.round(value * 100) / 100 || 0;
 const marksOf = document => document.marks ?? [];
 const eventPath = ({voice, event}, ...rest) => ["voices", "#" + voice.id, "events", "#" + event.id, ...rest];
 
-// A mark, slur or hairpin: {kind, value, path}, or null. Ties are part of notes.
+// A mark or a slur: {kind, value, path}, or null. Ties are part of notes.
 export function findSign(document, id) {
   const mark = marksOf(document).find(item => item.id === id);
   if (mark) return {kind: "mark", type: mark.type, value: mark, path: ["marks", "#" + id]};
@@ -93,30 +93,45 @@ export function nextSung(document, id, step) {
 
 // ---- Spans ----
 
-// Joins the selected notes with a slur or a hairpin, one for each voice; a
-// single note is joined to the next one. The same span again removes it.
-export function toggleSpan(document, ids, type) {
+// The selected notes of each voice, in order of time.
+function selectedTracks(document, ids) {
   const tracks = new Map();
-  const order = new Map(document.measures.map((measure, i) => [measure.id, i]));
   for (const id of eventIds(document, ids)) {
     const found = locate(document, id);
     if (!found.event.notes) continue;
     const key = `${found.track.staff} ${found.track.voice}`;
     if (!tracks.has(key)) tracks.set(key, []);
-    tracks.get(key).push({id, measure: order.get(found.voice.measure), onset: found.onset});
+    tracks.get(key).push(found);
   }
-  let pairs = [...tracks.values()].map(list => {
-    list.sort((a, b) => a.measure - b.measure || compare(a.onset, b.onset));
-    return [list[0].id, list.length > 1 ? list.at(-1).id : neighbour(document, list[0].id, 1, event => event.notes)];
-  }).filter(([, to]) => to);
-  // One hairpin is enough for all the voices and staves that play together.
-  if (type !== "slur") pairs = pairs.slice(0, 1);
+  for (const list of tracks.values()) list.sort((a, b) => a.context.index - b.context.index || compare(a.onset, b.onset));
+  return [...tracks.values()];
+}
+
+// Joins the selected notes with a slur, one for each voice; a single note is
+// joined to the next one. The same slur again removes it.
+export function toggleSlur(document, ids) {
+  const pairs = selectedTracks(document, ids).map(list =>
+    [list[0].event.id, list.length > 1 ? list.at(-1).event.id : neighbour(document, list[0].event.id, 1, event => event.notes)]).filter(([, to]) => to);
   if (!pairs.length) throw new Error("select at least two notes, or a note with another one after it");
-  const existing = pairs.map(([from, to]) => document.spans.find(span => span.type === type && span.from === from && span.to === to));
+  const existing = pairs.map(([from, to]) => document.spans.find(span => span.type === "slur" && span.from === from && span.to === to));
   if (existing.every(Boolean)) return existing.map(span => ({op: "remove", path: ["spans", "#" + span.id]}));
   let number = Number(nextId(document, "x").slice(1));
   return pairs.filter((_, i) => !existing[i]).map(([from, to]) =>
-    ({op: "insert", path: ["spans"], value: {id: `x${number++}`, type, from, to}}));
+    ({op: "insert", path: ["spans"], value: {id: `x${number++}`, type: "slur", from, to}}));
+}
+
+const sameMoment = (a, b) => a.measure === b.measure && compare(a.onset, b.onset) === 0;
+
+// Draws a hairpin from the start of the first selected note to the end of the
+// last, on its staff: one is enough for all that plays together. The same
+// hairpin again removes it.
+export function toggleHairpin(document, ids, type) {
+  const [list] = selectedTracks(document, ids);
+  if (!list) throw new Error("select the notes that the hairpin covers");
+  const first = list[0], last = list.at(-1);
+  const start = {measure: first.context.id, onset: first.onset}, until = {measure: last.context.id, onset: last.end}, {staff} = first.track;
+  const old = marksOf(document).find(mark => mark.type === type && mark.staff === staff && sameMoment(mark, start) && sameMoment(mark.until, until));
+  return old ? [{op: "remove", path: ["marks", "#" + old.id]}] : insertMark(document, {type, staff, ...start, until});
 }
 
 export const setSide = (document, id, side) => {
@@ -124,18 +139,40 @@ export const setSide = (document, id, side) => {
   return setOrRemove(document, [...path, "side"], side, value.side !== undefined);
 };
 
-// Moves one end of a slur or hairpin, "from" or "to", to the next (1) or
-// previous (-1) note of its voice.
-export function moveSpanEnd(document, id, end, step) {
+// Moves one end of a slur or hairpin, "from" or "to". A slur goes to the next
+// (1) or previous (-1) note of its voice, a hairpin to the next moment.
+export function moveEnd(document, id, end, step) {
   const {value, path} = findSign(document, id);
+  if (value.until) return moveHairpinEnd(document, value, path, end, step);
   const eventOf = name => locate(document, name).event.id;
   const next = neighbour(document, value[end], step, event => event.notes);
   if (!next) throw new Error("there are no more notes on that side");
   const from = end === "from" ? next : eventOf(value.from), to = end === "to" ? next : eventOf(value.to);
-  if (from === to) throw new Error("a slur or hairpin needs two notes");
+  if (from === to) throw new Error("a slur needs two notes");
   if (document.spans.some(span => span.id !== id && span.type === value.type && span.from === from && span.to === to))
     throw new Error("these notes are already joined");
   return [{op: "set", path: [...path, end], value: next}];
+}
+
+// Hairpins may start and end at every beat and at every note of their staff,
+// so that two of them fit under one long note.
+function moveHairpinEnd(document, value, path, end, step) {
+  const contexts = measureContexts(document), order = new Map(contexts.map(({id}, i) => [id, i]));
+  const later = (a, b) => order.get(a.measure) - order.get(b.measure) || compare(a.onset, b.onset);
+  const now = end === "from" ? {measure: value.measure, onset: value.onset} : value.until;
+  const at = order.get(now.measure);
+  const moments = contexts.slice(Math.max(0, at - 1), at + 2).flatMap(context => {
+    const beats = Array.from({length: Math.ceil(context.length[0] / context.length[1] * context.time[1]) + 1}, (_, i) => fraction(i, context.time[1]));
+    const own = tracksOf(document).filter(track => track.staff === value.staff).flatMap(track => eventsAt(document, context, track).map(item => item.onset));
+    // An end at a barline belongs to the measure before it.
+    return [...beats, ...own, context.length].filter(onset => end === "from" ? compare(onset, context.length) < 0 : onset[0] > 0 && compare(onset, context.length) <= 0)
+      .map(onset => ({measure: context.id, onset}));
+  }).sort(later);
+  const next = step > 0 ? moments.find(moment => later(moment, now) > 0) : moments.findLast(moment => later(moment, now) < 0);
+  if (!next) throw new Error("the music ends there");
+  const start = end === "from" ? next : value, until = end === "to" ? next : value.until;
+  if (later(start, until) >= 0) throw new Error("a hairpin needs some room");
+  return [{op: "set", path, value: {...value, measure: start.measure, onset: start.onset, until}}];
 }
 
 // ---- Marks ----

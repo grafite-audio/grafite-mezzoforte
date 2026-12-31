@@ -7,7 +7,7 @@ import {lineY} from "../layout/music/shapes.js";
 import {glyph, line, place as placeItem} from "../layout/scene.js";
 import {musicIsOpen} from "./commands.js";
 import {positionAt, slotAt} from "./geometry.js";
-import {toggleSpan} from "./signs.js";
+import {toggleSlur} from "./signs.js";
 import {addMeasures} from "./measures.js";
 import {addToChord, changeAlter, deleteEvents, enterEvent, eventBefore, eventIds, locate, movePitch, nearestPitch,
   onsetsOf, pitchAbove, placesOf, setAlter, setDuration, stepPlace, toggleTies} from "./notes.js";
@@ -109,7 +109,7 @@ export class NoteInput {
     const [id] = this.targets;
     if (!id) { app.fail("Write a note first, then start the slur."); return; }
     const from = this.slurFrom && locate(app.document, this.slurFrom) ? this.slurFrom : null;
-    if (from && from !== id) app.attempt(() => app.commit("Slur", toggleSpan(app.document, [from, id], "slur")));
+    if (from && from !== id) app.attempt(() => app.commit("Slur", toggleSlur(app.document, [from, id])));
     this.slurFrom = from ? null : id;
     app.refresh();
   }

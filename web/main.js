@@ -15,7 +15,7 @@ import {moveNotes} from "./editor/move.js";
 import {clearMeasure} from "./editor/measures.js";
 import {createLayers, createProperties} from "./editor/panels.js";
 import {SignWriter} from "./editor/sign-writer.js";
-import {deleteSigns, findSign, moveSigns, moveSpanEnd, placeOfSign, toggleArticulation, toggleSpan} from "./editor/signs.js";
+import {deleteSigns, findSign, moveEnd, moveSigns, placeOfSign, toggleArticulation, toggleHairpin, toggleSlur} from "./editor/signs.js";
 import {INTERVALS, transpose} from "./editor/transpose.js";
 import {partLabel} from "./editor/parts.js";
 import {attachPointer} from "./editor/pointer.js";
@@ -111,14 +111,14 @@ const app = {
       const {operations, ids, lost} = moveNotes(app.document, app.selection, to);
       if (!app.commit("Move notes", operations)) return;
       app.select(ids);
-      if (lost) fail(`${lost} slur${lost === 1 ? " or hairpin was" : "s or hairpins were"} removed: both ends must stay on one staff.`);
+      if (lost) fail(`${lost} slur${lost === 1 ? " was" : "s were"} removed: both ends must stay on one staff.`);
     });
   },
-  // Moves the "from" or "to" end of the selected slurs and hairpins by a note.
+  // Moves the "from" or "to" end of the selected slurs and hairpins.
   moveEnds(end, step) {
-    const spans = app.selection.filter(id => findSign(app.document, id)?.kind === "span");
+    const spans = app.selection.filter(id => hasEnds(findSign(app.document, id)));
     if (!spans.length) { fail("Select a slur or a hairpin to move its ends."); return; }
-    app.attempt(() => app.commit("Move end of sign", spans.flatMap(id => moveSpanEnd(app.document, id, end, step)),
+    app.attempt(() => app.commit("Move end of sign", spans.flatMap(id => moveEnd(app.document, id, end, step)),
       {mergeKey: `${end} ${spans.join()}`}));
   },
   setTool(tool) {
@@ -157,6 +157,7 @@ const app = {
 };
 app.input = new NoteInput(app);
 app.writer = new SignWriter(app);
+const hasEnds = sign => Boolean(sign && (sign.kind === "span" || sign.value.until));
 const isIssue = slot => slot.status === "incomplete" || slot.status === "overfull";
 const properties = createProperties(app, $("properties"));
 const layers = createLayers(app, $("layers"));
@@ -354,7 +355,7 @@ const ARTICULATION_KEYS = {s: "staccato", v: "accent", n: "tenuto", o: "marcato"
 function signKey(event, key) {
   const ids = app.input.targets;
   const change = (label, make) => { app.attempt(() => app.commit(label, make(app.document, ids))); return true; };
-  const span = type => change(type === "slur" ? "Slur" : "Hairpin", (score, wanted) => toggleSpan(score, wanted, type));
+  const span = type => change(type === "slur" ? "Slur" : "Hairpin", (score, wanted) => type === "slur" ? toggleSlur(score, wanted) : toggleHairpin(score, wanted, type));
   if (event.shiftKey && ARTICULATION_KEYS[key]) return change("Articulation", (score, wanted) => toggleArticulation(score, wanted, ARTICULATION_KEYS[key]));
   if (key === "<" || key === ">") return !app.input.active && span(key === "<" ? "crescendo" : "diminuendo");
   if (event.shiftKey) return false;

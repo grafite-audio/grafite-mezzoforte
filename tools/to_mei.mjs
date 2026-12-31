@@ -19,11 +19,6 @@ const ACCIDENTALS = {"-2": "ff", "-1": "f", 0: "n", 1: "s", 2: "x"};
 const ARTICULATIONS = {staccato: "stacc", tenuto: "ten", accent: "acc", marcato: "marc"};
 const CLEFS = {G2: ["G", 2], F4: ["F", 4], C3: ["C", 3], C4: ["C", 4], percussion: ["perc", 3]};
 
-const staffOf = new Map();      // event id -> staff number
-measures.forEach(measure => measure.staves.forEach((staff, i) => staff.voices.forEach(({events}) => {
-  for (const {event} of events) if (event) staffOf.set(event.id, i + 1);
-})));
-
 function drawEvent({event, base, dots, notes, measureRest}) {
   if (!event || event.hidden) return `<space dur="4"/>`;
   if (measureRest) return `<mRest xml:id="${event.id}"/>`;
@@ -72,7 +67,6 @@ const body = measures.map((measure, index) => {
     if (!here.has(span.from)) continue;
     const ends = `startid="#${span.from}" endid="#${span.to}"`;
     if (span.type === "slur") signs += `<slur ${ends}/>`;
-    else if (span.type !== "tie") signs += `<hairpin form="${span.type === "crescendo" ? "cres" : "dim"}" ${ends} place="below" staff="${staffOf.get(span.from)}"/>`;
   }
   for (const span of document.spans.filter(item => item.type === "tie")) {
     const owner = key => document.voices.flatMap(voice => voice.events).find(event => event.notes?.some(note => note.id === key));
@@ -82,6 +76,12 @@ const body = measures.map((measure, index) => {
   }
   for (const mark of document.marks ?? []) {
     if (mark.measure !== id || compare(mark.onset, measure.length) >= 0) continue;
+    if (mark.until) {
+      const last = measures.findIndex(item => item.id === mark.until.measure), first = measures.findIndex(item => item.id === id);
+      signs += `<hairpin form="${mark.type === "crescendo" ? "cres" : "dim"}" place="below" staff="${staves.findIndex(staff => staff.id === mark.staff) + 1}" ` +
+        `tstamp="${1 + time[1] * mark.onset[0] / mark.onset[1]}" tstamp2="${last - first}m+${1 + measures[last].time[1] * mark.until.onset[0] / mark.until.onset[1]}"/>`;
+      continue;
+    }
     const at = `staff="${staves.findIndex(staff => staff.id === mark.staff) + 1}" tstamp="${1 + time[1] * mark.onset[0] / mark.onset[1]}"`;
     if (mark.type === "dynamic") signs += `<dynam ${at} place="below">${mark.text}</dynam>`;
     if (mark.type === "direction") signs += `<dir ${at} place="below">${escape(mark.text)}</dir>`;

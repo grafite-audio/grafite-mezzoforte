@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import {test} from "node:test";
-import {validateDocument} from "../web/model/document.js";
+import {parseDocument, validateDocument} from "../web/model/document.js";
 import {applyOperations} from "../web/model/operations.js";
 import {setEnsemble, selectableIds} from "../web/editor/commands.js";
 import {hitTest} from "../web/editor/geometry.js";
@@ -39,18 +39,61 @@ test("articulations toggle together and go away with the note", () => {
 test("slurs join each voice, hairpins only one", () => {
   let document = pianoScore("c5/4 d5/4 e5/2|c5/1", "c3/2 d3/2|c3/1");
   const upper = document.voices[0].events.map(event => event.id), lower = document.voices[2].events.map(event => event.id);
-  document = run(document, signs.toggleSpan(document, [upper[2], lower[1], upper[0], lower[0]], "slur"));
+  document = run(document, signs.toggleSlur(document, [upper[2], lower[1], upper[0], lower[0]]));
   assert.deepEqual(document.spans.map(span => [span.from, span.to]), [[upper[0], upper[2]], [lower[0], lower[1]]]);
-  document = run(document, signs.toggleSpan(document, [...upper, ...lower], "crescendo"));
-  assert.equal(document.spans.length, 3);
-  document = run(document, signs.toggleSpan(document, [...upper, ...lower], "slur"));
-  assert.deepEqual(document.spans.map(span => span.type), ["crescendo"]);
+  document = run(document, signs.toggleHairpin(document, [...upper, ...lower], "crescendo"));
+  assert.deepEqual([document.spans.length, document.marks.length, document.marks[0].until], [2, 1, {measure: "m1", onset: [1, 1]}]);
+  document = run(document, signs.toggleSlur(document, [...upper, ...lower]));
+  assert.deepEqual(document.spans, []);
+  document = run(document, signs.toggleHairpin(document, [...upper, ...lower], "crescendo"));
+  assert.deepEqual(document.marks, []);
   // One note goes to the next, across the barline; the last one cannot.
-  document = run(document, signs.toggleSpan(document, [upper[2]], "slur"));
+  document = run(document, signs.toggleSlur(document, [upper[2]]));
   assert.equal(document.spans.at(-1).to, document.voices[1].events[0].id);
-  assert.throws(() => signs.toggleSpan(document, [document.voices[1].events[0].id], "slur"), /at least two/);
+  assert.throws(() => signs.toggleSlur(document, [document.voices[1].events[0].id]), /at least two/);
   document = run(document, deleteEvents(document, [upper[2]]));
   assert.deepEqual(document.spans, []);
+});
+
+test("two hairpins fit under one long note, at one height", () => {
+  let document = score("c5/1|d5/1|e5/1");
+  const ids = document.voices.map(voice => voice.events[0].id);
+  document = run(document, signs.toggleHairpin(document, [ids[0]], "crescendo"));
+  document = run(document, signs.moveEnd(document, "k1", "to", -1));
+  document = run(document, signs.moveEnd(document, "k1", "to", -1));
+  document = run(document, signs.toggleHairpin(document, [ids[0]], "diminuendo"));
+  document = run(document, signs.moveEnd(document, "k2", "from", 1));
+  document = run(document, signs.moveEnd(document, "k2", "from", 1));
+  assert.deepEqual(document.marks.map(item => [item.onset, item.until.onset]), [[[0, 1], [1, 2]], [[1, 2], [1, 1]]]);
+  const [grows, falls] = ["k1", "k2"].map(id => find(layoutDocument(document), id)[0].box);
+  assert.equal(grows[1], falls[1]);
+  assert.ok(grows[0] + grows[2] < falls[0] && falls[0] - grows[0] - grows[2] < 1);
+  // The end goes on over the barline, and the start stops before the end.
+  document = run(document, signs.moveEnd(document, "k2", "to", 1));
+  assert.deepEqual(document.marks[1].until, {measure: "m2", onset: [1, 4]});
+  assert.throws(() => { for (let i = 0; i < 9; i++) document = run(document, signs.moveEnd(document, "k1", "from", 1)); }, /some room/);
+  // Notes come and go, a hairpin stays; measures take their part of it away.
+  document = run(document, deleteEvents(document, [ids[0]]));
+  assert.equal(document.marks.length, 2);
+  document = run(document, deleteMeasure(document, "m2"));
+  assert.deepEqual(document.marks[1].until, {measure: "m1", onset: [1, 1]});
+  document = run(document, deleteMeasure(document, "m1"));
+  assert.deepEqual(document.marks, []);
+});
+
+test("a hairpin stops before the dynamic it leads to", () => {
+  const document = {...score("c5/4 d5/4 e5/4 f5/4"), marks: [{id: "k1", type: "dynamic", text: "f", measure: "m1", staff: "s1", onset: [3, 4]},
+    {id: "k2", type: "crescendo", measure: "m1", staff: "s1", onset: [0, 1], until: {measure: "m1", onset: [1, 1]}}]};
+  const [dynamic, hairpin] = ["k1", "k2"].map(id => find(layoutDocument(document), id)[0].box);
+  assert.ok(hairpin[0] + hairpin[2] < dynamic[0]);
+  assert.ok(Math.abs(hairpin[1] + hairpin[3] / 2 - dynamic[1] - dynamic[3] / 2) < 1);
+});
+
+test("hairpins of older files become marks", () => {
+  const document = {...score("c5/4 d5/4 e5/2|f5/1"), version: 2};
+  document.spans = [{id: "x1", type: "crescendo", from: "e2", to: "e4", offset: {dx: 0, dy: 1}}, {id: "x2", type: "slur", from: "e1", to: "e2"}];
+  const now = parseDocument(JSON.stringify(document));
+  assert.deepEqual([now.spans.map(span => span.id), now.marks], [["x2"], [{id: "x1", type: "crescendo", measure: "m1", staff: "s1", onset: [1, 4], until: {measure: "m2", onset: [1, 1]}, offset: {dx: 0, dy: 1}}]]);
 });
 
 test("marks stand at a moment, one of each type", () => {
@@ -113,7 +156,7 @@ test("fingering goes from the lowest note up", () => {
 
 test("signs move and go back", () => {
   let document = score("c5/4 d5/4 e5/2");
-  document = run(document, signs.toggleSpan(document, ["e1", "e3"], "slur"));
+  document = run(document, signs.toggleSlur(document, ["e1", "e3"]));
   const before = find(layoutDocument(document), "x1")[0].box;
   document = run(document, signs.moveSigns(document, ["x1"], 0.5, -2));
   const after = find(layoutDocument(document), "x1")[0].box, space = document.style.staffHeight / 4;
@@ -161,7 +204,8 @@ test("a click takes a slur only near its curve", () => {
 test("spans and words continue on the next system", () => {
   const document = score(Array(30).fill("c5/4 d5/4 e5/4 f5/4").join("|"));
   const events = document.voices.flatMap(voice => voice.events);
-  document.spans = [{id: "x1", type: "slur", from: "e1", to: events.at(-1).id}, {id: "x2", type: "diminuendo", from: "e2", to: events.at(-1).id}];
+  document.spans = [{id: "x1", type: "slur", from: "e1", to: events.at(-1).id}];
+  document.marks = [...document.marks ?? [], {id: "x2", type: "diminuendo", measure: "m1", staff: "s1", onset: [1, 4], until: {measure: document.measures.at(-1).id, onset: [1, 1]}}];
   events[0].lyrics = [{verse: 1, text: "Ah", extend: true}];
   const scene = layoutDocument(document);
   const systems = new Set(scene.pages.flatMap(page => page.slots.map(slot => `${page.number} ${slot.box[1]}`))).size;
@@ -212,8 +256,10 @@ test("signs keep clear of notes and of each other", () => {
     }
     const own = events.filter(({item}) => item.voice === 1).map(({event}) => event.id);
     for (let i = 0; i < 3; i++) {
-      const from = random(own.length - 5);
-      document.spans.push({id: `y${i}`, type: pick(["slur", "crescendo", "diminuendo"]), from: own[from], to: own[from + 1 + random(4)]});
+      const from = random(own.length - 5), to = from + 1 + random(4), type = pick(["slur", "crescendo", "diminuendo"]);
+      if (type === "slur") { document.spans.push({id: `y${i}`, type, from: own[from], to: own[to]}); continue; }
+      const place = (at, end) => ({measure: document.measures[Math.floor(at / 4)].id, onset: [[0, 1], [1, 4], [1, 2], [3, 4], [1, 1]][at % 4 + end]});
+      document.marks.push({id: `y${i}`, type, staff: "s1", ...place(from, 0), until: place(to, 1)});
     }
     assert.deepEqual(validateDocument(document), []);
     const items = itemsOf(layoutDocument(document));

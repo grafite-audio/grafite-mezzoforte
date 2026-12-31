@@ -257,6 +257,7 @@ function surroundings(document, staves, measures) {
     marks: document.marks ?? [],
     spans: document.spans.filter(span => span.type !== "tie"),
     orderOf: id => orders.get(id),
+    indexOf: new Map(measures.map(({id}, i) => [id, i])),
     lyricStaves: rows(row => measures.some(measure => measure.staves[row].voices.some(voice => voice.events.some(({event}) => event.lyrics?.length)))),
     // In a part with several staves, fingering of the last one goes below.
     lowerStaves: rows(row => staves[row].part.staves.length > 1 && staves[row].part.staves.at(-1).id === staves[row].id),

@@ -25,7 +25,7 @@ function join(there, moved) {
 // the staff above or below. Notes go where there are rests, or join notes that
 // start and end with them; anything else is refused, so no music is lost.
 // Tied notes move together. Returns the operations, what to select and how
-// many slurs and hairpins had to go because their ends are on two staves.
+// many slurs had to go because their ends are on two staves.
 export function moveNotes(document, ids, to) {
   const wanted = new Set(withTied(document, ids));
   if (!wanted.size) throw new Error("select the notes to move first");

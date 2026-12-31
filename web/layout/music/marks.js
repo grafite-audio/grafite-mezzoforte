@@ -63,7 +63,7 @@ function tempoSign(mark, x, baseline) {
 // Texts that must not touch along a staff, and moments that need a column.
 export function markSpacing(measure, staves, marks) {
   const tracks = [], onsets = [];
-  for (const mark of marks) if (compare(mark.onset, measure.length) < 0) onsets.push(mark.onset);
+  for (const mark of marks) if (!mark.until && compare(mark.onset, measure.length) < 0) onsets.push(mark.onset);
   staves.forEach((staff, i) => {
     for (const voice of measure.staves[i].voices)
       for (const verse of new Set(voice.events.flatMap(({event}) => (event.lyrics ?? []).map(lyric => lyric.verse))))
@@ -149,7 +149,7 @@ function drawSlur(x1, y1, x2, y2, up, skyline) {
 // orders of its first and last moments), start and end of the music. Slurs
 // come back on their own, because they belong to the music layer.
 // `continuing` remembers, from one system to the next, words sung on.
-export function drawMarks(system, rows, {spans, marks, orderOf, lyricStaves, lowerStaves}, staves, continuing) {
+export function drawMarks(system, rows, {spans, marks, orderOf, indexOf, lyricStaves, lowerStaves}, staves, continuing) {
   const out = rows.map(() => []), slurs = rows.map(() => []);
   const skylines = rows.map(items => new Skyline(items));
   const add = (row, item, ...boxes) => { out[row].push(item); skylines[row].add(...boxes.length ? boxes : [item]); };
@@ -157,13 +157,26 @@ export function drawMarks(system, rows, {spans, marks, orderOf, lyricStaves, low
   const inRow = row => events.filter(entry => entry.row === row && entry.event.id);
   const measureOf = new Map(system.measures.map(measure => [measure.id, measure]));
   const rowOf = new Map(staves.map((staff, i) => [staff.id, i]));
-  const here = marks.filter(mark => measureOf.has(mark.measure) && rowOf.has(mark.staff)).map(mark => {
+  const here = marks.filter(mark => !mark.until && measureOf.has(mark.measure) && rowOf.has(mark.staff)).map(mark => {
     const {columns, content, end} = measureOf.get(mark.measure);
     const x = columns.findLast(column => compare(column.onset, mark.onset) <= 0)?.x ?? content + 1;
-    return {mark, row: rowOf.get(mark.staff), x: compare(mark.onset, measureOf.get(mark.measure).length) < 0 ? x : end - 1};
+    return {mark, row: rowOf.get(mark.staff), order: {measure: indexOf.get(mark.measure), onset: mark.onset}, x: compare(mark.onset, measureOf.get(mark.measure).length) < 0 ? x : end - 1};
   }).sort((a, b) => a.x - b.x);
 
-  // The visible part of a span, or null. `open` tells on which sides it goes on.
+  // Where a moment of this system is, also between two columns.
+  const xOf = ({measure, onset}) => {
+    const {columns, content, end, length} = measureOf.get(measure);
+    if (compare(onset, length) >= 0) return end;
+    const next = columns.find(column => compare(column.onset, onset) > 0) ?? {onset: length, x: end};
+    const last = columns.findLast(column => compare(column.onset, onset) <= 0) ?? {onset: [0, 1], x: content};
+    const time = ([n, d]) => n / d;
+    return last.x + (next.x - last.x) * (time(onset) - time(last.onset)) / (time(next.onset) - time(last.onset));
+  };
+  const hairpins = marks.filter(mark => mark.until && rowOf.has(mark.staff)).map(mark => ({mark, row: rowOf.get(mark.staff),
+    from: {measure: indexOf.get(mark.measure), onset: mark.onset}, to: {measure: indexOf.get(mark.until.measure), onset: mark.until.onset}}))
+    .filter(({from, to}) => compareOrder(from, system.to) < 0 && compareOrder(to, system.from) > 0);
+
+  // The visible part of a slur, or null. `open` tells on which sides it goes on.
   const partOf = span => {
     const from = orderOf(span.from), to = orderOf(span.to);
     if (!from || !to || compareOrder(from, to) > 0 || compareOrder(from, system.to) > 0 || compareOrder(to, system.from) < 0) return null;
@@ -191,7 +204,7 @@ export function drawMarks(system, rows, {spans, marks, orderOf, lyricStaves, low
   // Slurs: the shorter ones go inside.
   const inside = (a, b) => (a ? a.x : system.start) - (b ? b.x : system.end);
   const taken = new Map();     // slurs already starting or ending at a note
-  for (const {span, a, b, row} of parts.filter(part => part.span.type === "slur").sort((p, q) => inside(q.a, q.b) - inside(p.a, p.b))) {
+  for (const {span, a, b, row} of parts.sort((p, q) => inside(q.a, q.b) - inside(p.a, p.b))) {
     const under = events.filter(entry => entry.row === row && entry.event.notes.length &&
       entry.event.voice === (a ?? b)?.event.voice && entry.x >= (a?.x ?? system.start) && entry.x <= (b?.x ?? system.end));
     const forced = (a ?? b)?.event.forced;
@@ -218,32 +231,35 @@ export function drawMarks(system, rows, {spans, marks, orderOf, lyricStaves, low
   rows.forEach((_, row) => {
     const skyline = skylines[row], above = lyricStaves.has(row);
     const signs = [];
-    for (const {mark, x} of here.filter(item => item.row === row)) {
+    for (const {mark, x, order} of here.filter(item => item.row === row)) {
       if (mark.type === "dynamic") {
         // Centred under the note, but not across the barline before it.
         const [left, , width] = boxOfAll(dynamicSign(mark.text, 0, 0));
         const centre = Math.max(x + HEAD_CENTRE, measureOf.get(mark.measure).start + 0.4 - left);
-        signs.push({x1: centre + left, x2: centre + left + width, at: x, dynamic: true,
+        signs.push({x1: centre + left, x2: centre + left + width, order, dynamic: true,
           draw: y => marked(dynamicSign(mark.text, centre, y + 0.5), mark.id, "mark", mark.offset)});
       } else if (mark.type === "direction")
-        signs.push({x1: x, x2: x + textWidth(mark.text, SIZES.direction, {italic: true}), at: x, words: true,
+        signs.push({x1: x, x2: x + textWidth(mark.text, SIZES.direction, {italic: true}), words: true,
           draw: y => marked([words(mark.text, x, y + 0.6, SIZES.direction, {italic: true})], mark.id, "mark", mark.offset)});
     }
-    const dynamics = signs.filter(sign => sign.dynamic);
-    for (const {span, a, b} of parts.filter(part => part.row === row && part.span.type !== "slur")) {
-      const near = x => dynamics.find(item => Math.abs(item.at - x) < 0.01);
-      let x1 = a ? a.x : system.start + 0.3, x2 = b ? b.x + (b.plan.width ?? 1) : system.end - 0.5;
-      const first = a && near(a.x), last = b && b !== a && near(b.x);
+    const dynamics = signs.filter(sign => sign.dynamic).sort((a, b) => a.x1 - b.x1);
+    for (const {mark, from, to} of hairpins.filter(item => item.row === row)) {
+      const starts = compareOrder(from, system.from) >= 0, ends = compareOrder(to, system.to) <= 0;
+      let x1 = starts ? xOf(mark) : system.start + 0.3, x2 = ends ? xOf(mark.until) - 0.3 : system.end - 0.5;
+      const first = dynamics.find(({order}) => compareOrder(order, from) === 0);
       if (first) x1 = first.x2 + 0.4;
-      if (last) x2 = last.x1 - 0.4;
+      // It stops before a dynamic under its last note, or right after it.
+      const last = events.filter(entry => entry.row === row && entry.event.notes.length && entry.x < x2).reduce((x, entry) => Math.max(x, entry.x), x1);
+      const met = dynamics.find(({order, x2: right}) => compareOrder(order, from) > 0 && compareOrder(order, to) <= 0 && right > last);
+      if (met) x2 = Math.min(x2, met.x1 - 0.4);
       // Nothing is left to show of a hairpin that ends as the system begins.
-      if (!a && last && x2 - x1 < 1.5) continue;
+      if (!starts && x2 - x1 < 1.5) continue;
       x2 = Math.max(x2, x1 + 1.5);
-      const grows = span.type === "crescendo";
+      const grows = mark.type === "crescendo";
       // A hairpin cut by a system break stays half open at the cut.
-      const wide = grows ? [a ? 0 : 0.3, b ? 0.6 : 0.45] : [a ? 0.6 : 0.45, b ? 0 : 0.3];
+      const wide = grows ? [starts ? 0 : 0.3, ends ? 0.6 : 0.45] : [starts ? 0.6 : 0.45, ends ? 0 : 0.3];
       signs.push({x1, x2, draw: y => marked([1, -1].map(side =>
-        line(x1, y + side * wide[0], x2, y + side * wide[1], defaults.hairpinThickness)), span.id, "mark", span.offset)});
+        line(x1, y + side * wide[0], x2, y + side * wide[1], defaults.hairpinThickness)), mark.id, "mark", mark.offset)});
     }
     // Signs that follow each other closely stand at the same height. One that
     // would cover another waits for the next line; words wait first.

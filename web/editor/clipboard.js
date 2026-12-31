@@ -4,7 +4,7 @@
 // start of the stretch, and its staves from the highest one that was copied:
 //
 //   {format, version, length, tracks: [{staff, voice, items: [{onset, event}]}],
-//    spans, marks: [{staff, onset, type, text}]}
+//    spans, marks: [{staff, onset, type, text, until}]}
 //
 // Pasting replaces the whole stretch in every voice that was copied. Moments
 // where a voice has no item are rests.
@@ -14,7 +14,7 @@ import {measureContexts, noteDurations, staffList, timeline, timeUnits} from "..
 import {applyOperations} from "../model/operations.js";
 import {appendMeasure, contextOf, deleteEvents, Draft, eventsAt, fill, placeAfter, splice, tracksOf, tupletNames} from "./notes.js";
 
-const FORMAT = "grafite.mezzoforte.fragment", VERSION = 1;
+const FORMAT = "grafite.mezzoforte.fragment", VERSION = 2;
 const LONGEST = [4000, 1];     // whole notes
 const ZERO = [0, 1];
 const smaller = (a, b) => compare(a, b) < 0 ? a : b;
@@ -62,8 +62,10 @@ export function copyNotes(document, ids) {
   const marks = (document.marks ?? []).filter(mark => mark.type !== "tempo" && whole.has(mark.staff)).flatMap(mark => {
     const onset = add(measures.get(mark.measure).start, mark.onset);
     if (compare(onset, start) < 0 || compare(onset, end) >= 0) return [];
-    const {measure: _, ...rest} = mark;
-    return [{...rest, staff: staves.indexOf(mark.staff) - top, onset: subtract(onset, start)}];
+    const {measure: _, until, ...rest} = mark;
+    // A hairpin that goes on after the copied music stops with it.
+    const last = until && smaller(add(measures.get(until.measure).start, until.onset), end);
+    return [{...rest, ...(until && {until: subtract(last, start)}), staff: staves.indexOf(mark.staff) - top, onset: subtract(onset, start)}];
   });
   return {ids: copied, fragment: {format: FORMAT, version: VERSION, length: subtract(end, start), tracks: list,
     spans: document.spans.filter(span => inside.has(span.from) && inside.has(span.to)), marks}};
@@ -95,8 +97,9 @@ function isSound({length, tracks, spans, marks}) {
     measures: [{id: "fragment-measure", time: [4, 4], length}],
     voices: tracks.map((track, i) => ({id: `fragment-voice-${i}`, measure: "fragment-measure", staff: staff(track.staff), voice: track.voice,
       events: track.items.map(item => item.event)})),
-    spans, marks: marks.map(mark => ({...mark, staff: staff(mark.staff), measure: "fragment-measure"}))});
-  return !errors.length && marks.every(mark => mark.type !== "tempo" && compare(mark.onset, length) < 0) && tracks.every(({items}) => {
+    spans, marks: marks.map(({until, ...mark}) => ({...mark, staff: staff(mark.staff), measure: "fragment-measure",
+      ...(until !== undefined && {until: {measure: "fragment-measure", onset: until}})}))});
+  return !errors.length && marks.every(mark => mark.type !== "tempo" && compare(mark.onset, length) < 0 && (!mark.until || compare(mark.until, length) <= 0)) && tracks.every(({items}) => {
     let end = ZERO, tuplet;
     return withEnds(items).every(item => {
       const joined = tuplet !== undefined && item.event.tuplet === tuplet;
@@ -237,7 +240,8 @@ export function pasteNotes(document, place, fragment) {
   }
   for (const mark of fragment.marks) {
     const {context, shift} = stretches.find(stretch => compare(mark.onset, stretch.to) < 0);
-    const value = {...mark, id: draft.newId("k"), measure: context.id, staff: staves[first + mark.staff], onset: add(mark.onset, shift)};
+    const last = mark.until && stretches.find(stretch => compare(mark.until, stretch.to) <= 0);
+    const value = {...mark, ...(last && {until: {measure: last.context.id, onset: add(mark.until, last.shift)}}), id: draft.newId("k"), measure: context.id, staff: staves[first + mark.staff], onset: add(mark.onset, shift)};
     const old = draft.document.marks?.find(other => other.type === value.type && other.measure === value.measure &&
       other.staff === value.staff && compare(other.onset, value.onset) === 0);
     if (old) draft.apply({op: "remove", path: ["marks", "#" + old.id]});

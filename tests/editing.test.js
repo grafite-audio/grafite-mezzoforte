@@ -7,7 +7,7 @@ import {applyOperations} from "../web/model/operations.js";
 import {copyNotes, cutNotes, parseFragment, pasteNotes, serializeFragment} from "../web/editor/clipboard.js";
 import {moveNotes} from "../web/editor/move.js";
 import {eventsAt, tracksOf} from "../web/editor/notes.js";
-import {moveSpanEnd} from "../web/editor/signs.js";
+import {moveEnd} from "../web/editor/signs.js";
 import {INTERVALS, transpose, transposeChord, transposePitch} from "../web/editor/transpose.js";
 import {layoutDocument} from "../web/layout/layout.js";
 import {deepFreeze, pianoScore, randomSource, read, score, twoVoices} from "./helpers.js";
@@ -54,14 +54,14 @@ test("signs go along with copied notes", () => {
   const document = score("c5/4 d5/4 e5/4~ e5/4|R|R");
   Object.assign(document.voices[0].events[0], {articulations: ["accent"], lyrics: [{verse: 1, text: "la"}]});
   document.voices[0].events[1].notes[0].fingering = "2";
-  document.spans.push({id: "x9", type: "slur", from: "e1", to: "e3"}, {id: "x8", type: "crescendo", from: "e2", to: "e4"});
-  document.marks = [mark("k1", "dynamic", "mf"), mark("k2", "chord", "C7", "m1", [1, 4]), {...mark("k3", "tempo", "Allegro")}, mark("k4", "dynamic", "p", "m2")];
+  document.spans.push({id: "x9", type: "slur", from: "e1", to: "e3"});
+  document.marks = [{id: "k9", type: "crescendo", measure: "m1", staff: "s1", onset: [1, 4], until: {measure: "m1", onset: [1, 1]}}, mark("k1", "dynamic", "mf"), mark("k2", "chord", "C7", "m1", [1, 4]), {...mark("k3", "tempo", "Allegro")}, mark("k4", "dynamic", "p", "m2")];
   const pasted = paste(document, at("m2"), copy(document, ["e1", "e2", "e3", "e4"]));
   const [first, second] = pasted.voices.find(voice => voice.measure === "m2").events;
   assert.deepEqual([first.articulations, first.lyrics, second.notes[0].fingering], [["accent"], [{verse: 1, text: "la"}], "2"]);
-  assert.deepEqual(pasted.spans.map(span => span.type).sort(), ["crescendo", "crescendo", "slur", "slur", "tie", "tie"]);
+  assert.deepEqual(pasted.spans.map(span => span.type).sort(), ["slur", "slur", "tie", "tie"]);
   // The dynamic replaces the one that was there; the tempo stays where it was.
-  assert.deepEqual(pasted.marks.filter(item => item.measure === "m2").map(item => item.text).sort(), ["C7", "mf"]);
+  assert.deepEqual(pasted.marks.filter(item => item.measure === "m2").map(item => item.text ?? item.until.onset.join("/")).sort(), ["1/1", "C7", "mf"]);
   // Only part of a chord takes no marks along.
   const chord = score("c5+e5/2 r/2");
   chord.marks = [mark("k1", "dynamic", "f")];
@@ -124,7 +124,7 @@ test("other text and damaged fragments are refused", () => {
     f => { f.tracks[0].items[0].event.notes = []; }, f => { f.tracks[0].staff = -1; }, f => { f.tracks[0].staff = 1e9; }, f => { f.spans = [{id: "x1", type: "slur", from: "a", to: "b"}]; },
     f => { f.tracks[0].items[0].event = {id: "e1", rest: "measure"}; }, f => { f.marks = [{id: "k", type: "tempo", text: "x", staff: 0, onset: [0, 1]}]; }])
     assert.throws(broken(change), /damaged/);
-  assert.throws(broken(f => { f.version = 2; }), /another version/);
+  assert.throws(broken(f => { f.version = 1; }), /another version/);
 });
 
 test("intervals keep their written name", () => {
@@ -218,17 +218,17 @@ test("notes of a tuplet take the tuplet with them", () => {
   assert.equal(show(all, "s1", 2), "c5/1:8t d5/1:8t e5/1:8t r/1:4 r/1:2");
 });
 
-test("the ends of slurs and hairpins move", () => {
+test("the ends of slurs move", () => {
   let document = score("c5/4 d5/4 r/4 e5/4|f5/1");
   document.spans.push({id: "x1", type: "slur", from: "e1", to: "e2"});
-  document = run(document, moveSpanEnd(document, "x1", "to", 1));      // over the rest
+  document = run(document, moveEnd(document, "x1", "to", 1));      // over the rest
   assert.equal(document.spans[0].to, "e4");
-  document = run(document, moveSpanEnd(document, "x1", "to", 1));
+  document = run(document, moveEnd(document, "x1", "to", 1));
   assert.equal(document.spans[0].to, "e5");
-  assert.throws(() => moveSpanEnd(document, "x1", "to", 1), /no more notes/);
-  document = run(document, moveSpanEnd(document, "x1", "from", 1));
-  document = run(document, moveSpanEnd(document, "x1", "from", 1));
-  assert.throws(() => moveSpanEnd(document, "x1", "from", 1), /two notes/);
+  assert.throws(() => moveEnd(document, "x1", "to", 1), /no more notes/);
+  document = run(document, moveEnd(document, "x1", "from", 1));
+  document = run(document, moveEnd(document, "x1", "from", 1));
+  assert.throws(() => moveEnd(document, "x1", "from", 1), /two notes/);
 });
 
 test("random copies, moves and transpositions keep the score sound", () => {

@@ -4,6 +4,7 @@ import test from "node:test";
 import {crc32, deflateRawSync, inflateSync} from "node:zlib";
 import {parseDocument, validateDocument} from "../web/model/document.js";
 import {diatonic} from "../web/model/music.js";
+import {fraction} from "../web/model/fraction.js";
 import {applyOperations} from "../web/model/operations.js";
 import {History} from "../web/model/history.js";
 import {readChord, writeChord} from "../web/exchange/chords.js";
@@ -42,7 +43,7 @@ function music(document) {
       })})};
     })]);
   }
-  const plain = list => (list ?? []).map(({id: _, offset: __, ...item}) => JSON.stringify({...item, measure: index.get(item.measure), staff: row(item.staff)})).sort();
+  const plain = list => (list ?? []).map(({id: _, offset: __, until, ...item}) => JSON.stringify({...item, ...(until && {until: `${index.get(until.measure)} ${until.onset}`}), measure: index.get(item.measure), staff: row(item.staff)})).sort();
   return {
     parts: document.parts.map(({name, shortName, staves}) => ({name, shortName, clefs: staves.map(staff => staff.clef)})),
     measures: document.measures.map(({id: _, barline, ...measure}, i) => ({...measure, ...(i === 0 && {key: measure.key ?? 0}), ...(barline && !(i === last && barline === "final") && {barline})})),
@@ -122,10 +123,14 @@ test("random music comes back", () => {
     const document = pianoScore(hand(5), hand(3), {key: random(15) - 7});
     for (const voice of document.voices) for (const event of voice.events) event.notes?.sort((a, b) => a.octave - b.octave || "CDEFGAB".indexOf(a.step) - "CDEFGAB".indexOf(b.step));
     const events = document.voices.filter(voice => voice.staff === "s1").flatMap(voice => voice.events).filter(event => event.notes);
-    for (let i = 0; i < 5; i++) {
+    for (let i = 0; i < 3; i++) {
       const from = random(events.length - 1), to = from + 1 + random(events.length - from - 1);
-      document.spans.push({id: `z${i}`, type: i < 3 ? "slur" : "crescendo", from: events[from].id, to: events[to].id});
+      document.spans.push({id: `z${i}`, type: "slur", from: events[from].id, to: events[to].id});
     }
+    document.marks = [0, 1].map(i => {
+      const first = random(5), last = first + random(6 - first);
+      return {id: `k${i}`, type: i ? "crescendo" : "diminuendo", measure: `m${first + 1}`, staff: "s2", onset: fraction(random(4), 8), until: {measure: `m${last + 1}`, onset: fraction(5 + random(4), 8)}};
+    });
     assert.deepEqual(validateDocument(document), []);
     same(document);
   }
@@ -149,13 +154,20 @@ test("files of other programs", () => {
   // Tempo words, a metronome mark, rehearsal marks and a hairpin over two notes.
   const words = readMusicXml(file(`<direction><direction-type><words>Presto</words></direction-type><sound tempo="180"/></direction><direction><direction-type><rehearsal>A</rehearsal></direction-type></direction>` +
     `<direction><direction-type><wedge type="crescendo"/></direction-type></direction>${note("C", 4, "half")}${note("D", 4, "half")}<direction><direction-type><wedge type="stop"/></direction-type></direction>`)).document;
-  assert.deepEqual(words.marks.map(mark => [mark.type, mark.text]), [["tempo", "Presto"], ["direction", "A"]]);
-  assert.equal(words.spans.length, 1);
+  assert.deepEqual(words.marks.map(mark => [mark.type, mark.text ?? mark.until.onset]), [["tempo", "Presto"], ["direction", "A"], ["crescendo", [1, 1]]]);
   assert.throws(() => readMusicXml("<score-timewise/>"), /timewise/);
   assert.throws(() => readMusicXml("<html/>"), /not a MusicXML/);
   assert.throws(() => readMusicXml("<score-partwise/>"), /no music/);
   // Breaks of other programs are only their layout.
   assert.equal(readMusicXml(file(`<print new-system="yes"/>${note("C", 8, "whole")}`)).document.measures[0].break, undefined);
+});
+
+test("signs moved on the page go back to their note, and loose titles are found", () => {
+  const moved = readMusicXml(file(note("C", 4, "half") + `<direction><direction-type><dynamics><p/></dynamics></direction-type><offset>-3</offset></direction>` + note("D", 4, "half") +
+    `<direction><direction-type><dynamics><f/></dynamics></direction-type></direction>`).replace("<part-list>", `<credit page="1"><credit-words default-x="600" default-y="1600" justify="center" font-size="24">Rag</credit-words></credit>` +
+    `<credit page="1"><credit-words default-x="1100" default-y="1550" justify="right" font-size="12">Someone</credit-words></credit><credit page="1"><credit-words default-x="600" default-y="100" justify="center">All rights</credit-words></credit><part-list>`)).document;
+  assert.deepEqual(moved.marks.map(mark => [mark.text, mark.onset]), [["p", [0, 1]], ["f", [1, 1]]]);
+  assert.deepEqual(moved.freeItems.map(item => `${item.role} ${item.text}`), ["title Rag", "composer Someone", "copyright All rights"]);
 });
 
 test("compressed MusicXML", async () => {

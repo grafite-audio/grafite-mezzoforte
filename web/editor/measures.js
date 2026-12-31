@@ -108,6 +108,12 @@ export function deleteMeasure(document, id) {
     if (clefs.at(next.id, staff) !== (before ? clefs.at(before.id, staff, LATE) : staffList(document).find(item => item.id === staff).clef) &&
       !clefAt(document, {measure: next.id, staff, onset: ZERO})) draft.apply(...insertClef(draft, {measure: next.id, staff, onset: ZERO}, clefs.at(next.id, staff)));
   draft.apply(...(document.clefs ?? []).filter(change => change.measure === id).map(removeClef));
+  // Hairpins that only start or end here keep the rest of their way.
+  for (const mark of document.marks ?? []) {
+    if (!mark.until || (mark.measure === id) === (mark.until.measure === id)) continue;
+    draft.apply({op: "set", path: ["marks", "#" + mark.id], value: mark.measure === id ? {...mark, measure: next.id, onset: ZERO}
+      : {...mark, until: {measure: before.id, onset: contextOf(document, before.id).length}}});
+  }
   removeMarks(draft, mark => mark.measure === id);
   draft.apply({op: "remove", path: measurePath(id)});
   return draft.operations;
@@ -275,12 +281,15 @@ export function rebar(document, id, time) {
       const [from, to] = span.type === "tie" ? [tails, heads] : [heads, tails];
       list("spans", {...span, id: nextId(document, "x"), from: from.get(span.from) ?? span.from, to: to.get(span.to) ?? span.to});
     }
-    const place = ({measure, onset}) => {
-      const moment = add(at.get(measure), onset);
-      const k = Math.min(count - 1, Math.floor((moment[0] * next[1]) / (moment[1] * next[0])));
+    const place = ({measure, onset}, isEnd = false) => {
+      const moment = add(at.get(measure), onset), at0 = (moment[0] * next[1]) / (moment[1] * next[0]);
+      const k = Math.max(0, Math.min(count - 1, isEnd ? Math.ceil(at0) - 1 : Math.floor(at0)));
       return {measure: names[k], onset: subtract(moment, multiply(next, [k, 1]))};
     };
-    for (const mark of marks) list("marks", {...mark, ...place(mark)});
+    const until = mark => mark.until && at.has(mark.until.measure) && {until: place(mark.until, true)};
+    for (const mark of marks) list("marks", {...mark, ...place(mark), ...until(mark)});
+    for (const mark of (document.marks ?? []).filter(mark => mark.until && !marks.some(({id}) => id === mark.id)))
+      if (at.has(mark.until.measure)) apply([{op: "set", path: ["marks", "#" + mark.id, "until"], value: until(mark).until}]);
     for (const change of clefs) list("clefs", {...change, ...place(change)});
   }
   return operations;

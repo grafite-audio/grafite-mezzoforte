@@ -13,7 +13,7 @@ import {addLayer, ENSEMBLES, ensembleOf, findItem, moveLayer, reanchor, removeLa
   setItems, TEXT_PRESETS} from "./commands.js";
 import {DURATIONS, TUPLETS} from "./note-input.js";
 import {deleteSigns, DYNAMICS, findSign, fingeringOf, markOf, setFingering, setMark, setOffset, setSide, setSignText, setTempo,
-  tempoOf, toggleArticulation, toggleSpan} from "./signs.js";
+  tempoOf, toggleArticulation, toggleHairpin, toggleSlur} from "./signs.js";
 import {addMeasures, clearMeasure, deleteMeasure, insertMeasure, parseEnding, rebar, setBarline, setBreak, setClef, setEnding, setKey,
   setLength, setRepeatEnd, setRepeatStart, setTime} from "./measures.js";
 import {locate} from "./notes.js";
@@ -209,7 +209,7 @@ function signsSection(app) {
   const change = (label, make) => app.attempt(() => app.commit(label, make()));
   const some = () => targets().length > 0;
   const one = () => new Set(events().map(event => event.id)).size === 1;
-  const span = (type, label) => () => change(label, () => toggleSpan(app.document, targets(), type));
+  const span = (type, label) => () => change(label, () => type === "slur" ? toggleSlur(app.document, targets()) : toggleHairpin(app.document, targets(), type));
   const mark = (type, id) => id ? markOf(app.document, type, id)?.text : undefined;
   return section("Signs",
     buttons("articulations", ARTICULATIONS.map(name => ({
@@ -253,10 +253,10 @@ function signSections(app) {
     ...(single ? [field({label: "Right by (spaces)", kind: "number", step: 0.25, ...offset("dx")}),
       field({label: "Down by (spaces)", kind: "number", step: 0.25, ...offset("dy")})] : []),
     ...(single && ["slur", "crescendo", "diminuendo"].includes(type) ? [buttons("ends", [
-      {content: "← Start", label: "Start one note earlier (Alt+Shift+←)", run: () => app.moveEnds("from", -1)},
-      {content: "Start →", label: "Start one note later (Alt+Shift+→)", run: () => app.moveEnds("from", 1)},
-      {content: "← End", label: "End one note earlier (Alt+←)", run: () => app.moveEnds("to", -1)},
-      {content: "End →", label: "End one note later (Alt+→)", run: () => app.moveEnds("to", 1)}])] : []),
+      {content: "← Start", label: "Start earlier (Alt+Shift+←)", run: () => app.moveEnds("from", -1)},
+      {content: "Start →", label: "Start later (Alt+Shift+→)", run: () => app.moveEnds("from", 1)},
+      {content: "← End", label: "End earlier (Alt+←)", run: () => app.moveEnds("to", -1)},
+      {content: "End →", label: "End later (Alt+→)", run: () => app.moveEnds("to", 1)}])] : []),
     buttons("commands", [
       {content: "Reset position", label: "Back to the automatic position", enabled: () => ids().some(id => findSign(app.document, id).value.offset),
         run: () => app.commit("Reset position", ids().flatMap(id => setOffset(app.document, id, {dx: 0, dy: 0})))},

@@ -29,12 +29,12 @@ const show = (document, voice = 1) => measureContexts(document).map(context =>
     (event.rest ? "r" : "") + (event.dur ? "/" + event.dur.join(":") : "") +
     (document.spans.some(span => span.type === "tie" && event.notes?.some(note => note.id === span.from)) ? "~" : "")).join(" ") || "-").join(" | ");
 
-test("files of version 1 are read as version 2", () => {
+test("files of version 1 are read as the present one", () => {
   const old = JSON.parse(read("../web/samples/twinkle.mezzo"));
   const document = parseDocument(JSON.stringify({...old, version: 1}));
-  assert.equal(document.version, 2);
+  assert.equal(document.version, 3);
   assert.deepEqual({...document, version: 1}, {...old, version: 1});
-  assert.equal(JSON.parse(serializeDocument(document)).version, 2);
+  assert.equal(JSON.parse(serializeDocument(document)).version, 3);
 });
 
 test("wrong repeats, endings, breaks and clefs are refused", () => {

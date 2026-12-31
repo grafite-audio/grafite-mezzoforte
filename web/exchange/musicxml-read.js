@@ -52,7 +52,7 @@ export function readMusicXml(source) {
   const measures = Array.from({length: count}, () => ({id: id("m")}));
   const contents = measures.map(() => ZERO), implicit = new Set();
   const tracks = new Map();     // "measure staff voice" -> events with onsets
-  const clefs = [], marks = [], ties = [], spans = [];
+  const clefs = [], marks = [], hairpins = [], ties = [], slurs = [];
   const times = new Map(), keys = new Map();
   const everyEvent = [];
 
@@ -208,7 +208,7 @@ export function readMusicXml(source) {
         if (slur.attributes.type === "stop") {
           const from = openSlurs.get(number);
           openSlurs.delete(number);
-          if (from) spans.push({type: "slur", from: from.event, to: event, ...(from.side && {side: from.side})});
+          if (from) slurs.push({ from: from.event, to: event, ...(from.side && {side: from.side})});
         } else if (slur.attributes.type === "start")
           openSlurs.set(number, {event, side: {above: "up", below: "down"}[slur.attributes.placement] ?? {over: "up", under: "down"}[slur.attributes.orientation]});
       }
@@ -240,7 +240,8 @@ export function readMusicXml(source) {
       }
 
       function readDirection(item) {
-        const onset = at(item), staff = staffOf(item);
+        // Many programs use an offset only to move the sign on the page.
+        const onset = at(item), staff = staffOf(item), moved = !ours && Boolean(item.number("offset"));
         const types = item.all("direction-type").flatMap(type => type.children);
         if (item.attributes["print-object"] === "no") return;
         const words = types.filter(type => ["words", "rehearsal"].includes(type.name)).map(type => type.text.trim()).filter(Boolean).join(" ").replace(/\s+/g, " ").slice(0, 200).trim();
@@ -254,20 +255,20 @@ export function readMusicXml(source) {
         }
         const isTempo = beat || (words && (item.attributes.directive === "yes" || item.find("sound")?.attributes.tempo));
         if (isTempo) addTempo(onset, {text: words, beat, bpm});
-        else if (words) marks.push({type: "direction", measure: index, staff, onset, text: words});
+        else if (words) marks.push({type: "direction", measure: index, staff, onset, moved, text: words});
         for (const type of types) {
           if (type.name === "dynamics") for (const child of type.children) {
             const text = child.name === "other-dynamics" ? child.text.trim() : child.name;
-            if (/^[pmfsrz]{1,6}$/.test(text)) marks.push({type: "dynamic", measure: index, staff, onset, text});
-            else if (text) marks.push({type: "direction", measure: index, staff, onset, text});
+            if (/^[pmfsrz]{1,6}$/.test(text)) marks.push({type: "dynamic", measure: index, staff, onset, moved, text});
+            else if (text) marks.push({type: "direction", measure: index, staff, onset, moved, text});
           } else if (type.name === "segno" || type.name === "coda") marks.push({type: "direction", measure: index, staff, onset, text: type.name === "segno" ? "Segno" : "Coda"});
           else if (type.name === "wedge") {
             const number = type.attributes.number ?? "1", kind = type.attributes.type;
             if (kind === "stop") {
               const from = openWedges.get(number);
               openWedges.delete(number);
-              if (from) spans.push({type: from.kind, wedge: from, end: {measure: index, onset}});
-            } else if (kind === "crescendo" || kind === "diminuendo") openWedges.set(number, {kind, staff, measure: index, onset});
+              if (from) hairpins.push({...from, until: {measure: index, onset, moved}});
+            } else if (kind === "crescendo" || kind === "diminuendo") openWedges.set(number, {type: kind, staff, measure: index, onset, moved});
           } else if (type.name === "octave-shift") missing.add("octave lines (the notes are written where they sound)");
           else if (type.name === "pedal") missing.add("pedal signs");
           else if (!["words", "rehearsal", "metronome"].includes(type.name)) missing.add("some lines and signs over the staff");
@@ -374,30 +375,41 @@ export function readMusicXml(source) {
 
   for (const {from, to} of ties) if (kept.has(from.event) && kept.has(to.event))
     document.spans.push({id: id("x"), type: "tie", from: from.event.tails?.get(from.note.id) ?? from.note.id, to: to.note.id});
-  const sorted = everyEvent.filter(event => kept.has(event));
   const order = (a, b) => a.measure - b.measure || compare(a.onset, b.onset);
-  for (const {wedge, end, ...span} of spans) {
-    let {from, to} = span;
-    if (wedge) {
-      // It covers the notes that begin in it. One that stops at a dynamic
-      // reaches the note under the dynamic.
-      const own = sorted.filter(event => event.staff === wedge.staff && event.notes?.length).sort(order);
-      const met = marks.some(mark => mark.type === "dynamic" && mark.staff === wedge.staff && order(mark, end) === 0);
-      const inside = own.filter(event => order(event, wedge) >= 0 && (order(event, end) < 0 || (met && order(event, end) === 0)));
-      from = inside[0];
-      to = inside.at(-1);
-      if (from && from === to) to = own.find(event => order(event, from) > 0);
-    }
-    if (!from || !to || from === to || !kept.has(from) || !kept.has(to) || order(from, to) > 0) continue;
-    if (from.staff !== to.staff) { missing.add("slurs and hairpins between two staves"); continue; }
-    document.spans.push({id: id("x"), type: span.type, from: from.id, to: to.id, ...(span.side && ours && {side: span.side})});
+  for (const {from, to, side} of slurs) {
+    if (from === to || !kept.has(from) || !kept.has(to) || order(from, to) > 0) continue;
+    if (from.staff !== to.staff) { missing.add("slurs between two staves"); continue; }
+    document.spans.push({id: id("x"), type: "slur", from: from.id, to: to.id, ...(side && ours && {side})});
+  }
+
+  // Signs that were moved on the page go back to the note they belong to.
+  const starts = new Map();
+  for (const event of kept) {
+    const key = `${event.measure} ${event.staff}`;
+    if (!starts.has(key)) starts.set(key, []);
+    starts.get(key).push(event.onset);
+  }
+  const settle = ({measure, onset, moved}, staff, most = Infinity) => {
+    const value = ([n, d]) => n / d, distance = other => Math.abs(value(other) - value(onset));
+    const near = moved && (starts.get(`${measure} ${staff}`) ?? [ZERO]).toSorted((a, b) => distance(a) - distance(b))[0];
+    return near && distance(near) <= most ? near : onset;
+  };
+  for (const mark of marks) mark.onset = settle(mark, mark.staff);
+  for (const {type, staff, measure, onset, moved, until} of hairpins) {
+    let start = {measure, onset: settle({measure, onset, moved}, staff, 1 / 8)};
+    let end = {measure: until.measure, onset: settle(until, staff, 1 / 8)};
+    if (compare(start.onset, lengthOf(start.measure)) >= 0) start = {measure: start.measure + 1, onset: ZERO};
+    if (compare(end.onset, lengthOf(end.measure)) > 0) end.onset = lengthOf(end.measure);
+    if (end.onset[0] === 0 && end.measure) end = {measure: end.measure - 1, onset: lengthOf(end.measure - 1)};
+    if (start.measure < count && order(start, end) < 0)
+      marks.push({type, staff, ...start, until: {measure: measures[end.measure].id, onset: end.onset}});
   }
 
   const seen = new Set();
   const list = marks.filter(mark => {
-    const key = `${mark.type} ${mark.measure} ${mark.staff} ${mark.onset} ${mark.text ?? ""}`;
+    const key = `${mark.type} ${mark.measure} ${mark.staff} ${mark.onset} ${mark.text ?? ""} ${JSON.stringify(mark.until ?? "")}`;
     return !seen.has(key) && seen.add(key);
-  }).map(({type, measure, staff, onset, ...rest}) => ({id: id("k"), type, measure: measures[measure].id, staff, onset, ...rest}));
+  }).map(({type, measure, staff, onset, moved: _, ...rest}) => ({id: id("k"), type, measure: measures[measure].id, staff, onset, ...rest}));
   if (list.length) document.marks = list;
   placeClefs(document, clefs, measures, lengthOf, id);
 
@@ -468,11 +480,30 @@ function readParts(root, document, elements, id) {
 
   const credits = role => root.all("credit").find(credit => credit.value("credit-type") === role)?.all("credit-words").map(words => words.text).join("").trim() || null;
   const creator = type => root.find("identification")?.all("creator").find(item => (item.attributes.type ?? "composer") === type)?.text.trim() || null;
-  const texts = {title: credits("title") ?? root.value("work/work-title") ?? root.value("movement-title"),
-    subtitle: credits("subtitle") ?? root.value("work/work-number") ?? (root.value("work/work-title") ? root.value("movement-title") : null),
-    composer: creator("composer") ?? credits("composer"), lyricist: creator("lyricist") ?? creator("poet") ?? credits("lyricist"), copyright: root.value("identification/rights")};
+  const guessed = guessCredits(root);
+  const texts = {title: credits("title") ?? root.value("work/work-title") ?? root.value("movement-title") ?? guessed.title,
+    subtitle: credits("subtitle") ?? root.value("work/work-number") ?? (root.value("work/work-title") ? root.value("movement-title") : null) ?? guessed.subtitle,
+    composer: creator("composer") ?? credits("composer") ?? guessed.composer, lyricist: creator("lyricist") ?? creator("poet") ?? credits("lyricist") ?? guessed.lyricist,
+    copyright: root.value("identification/rights") ?? credits("rights") ?? guessed.copyright};
   for (const [role, content] of Object.entries(texts))
     if (content && !(role === "subtitle" && content === texts.title)) document.freeItems.push({...newText(document, role), text: content});
+}
+
+// Texts of the first page that do not say what they are: their place tells.
+function guessCredits(root) {
+  const width = root.number("defaults/page-layout/page-width") ?? 1200, height = root.number("defaults/page-layout/page-height") ?? 1700;
+  const texts = root.all("credit").filter(credit => (credit.attributes.page ?? "1") === "1" && !credit.has("credit-type")).flatMap(credit => {
+    const words = credit.all("credit-words"), [first] = words;
+    if (!first) return [];
+    const number = name => Number(first.attributes[name] ?? NaN);
+    const x = number("default-x") / width, y = number("default-y") / height, side = first.attributes.justify ?? first.attributes.halign;
+    return [{content: words.map(item => item.text).join("").trim(), size: number("font-size") || 0,
+      place: side === "center" || (!side && x > 0.35 && x < 0.65) ? "center" : side === "right" || x > 0.65 ? "right" : "left", top: !(y < 0.6), bottom: y < 0.25}];
+  }).filter(({content}) => content);
+  const top = place => texts.filter(item => item.top && item.place === place);
+  const [title, subtitle] = top("center").sort((a, b) => b.size - a.size);
+  return {title: title?.content ?? null, subtitle: subtitle?.content ?? null, composer: top("right")[0]?.content ?? null,
+    lyricist: top("left")[0]?.content ?? null, copyright: texts.find(item => item.bottom)?.content ?? null};
 }
 
 function placeClefs(document, clefs, measures, lengthOf, id) {
