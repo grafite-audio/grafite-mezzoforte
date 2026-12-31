@@ -17,7 +17,7 @@
 
 <p align="center">
   <a href="https://github.com/grafite-audio"><img src="https://img.shields.io/badge/part%20of-GRAFITE%20Audio-e9b361.svg" alt="Part of GRAFITE Audio"></a>
-  <a href="LICENSE"><img src="https://img.shields.io/badge/License-LGPL--2.1-blue.svg" alt="License: LGPL 2.1"></a>
+  <a href="LICENSE"><img src="https://img.shields.io/badge/License-LGPL--3.0--or--later-blue.svg" alt="License: LGPL-3.0-or-later"></a>
 </p>
 
 <p align="center">
@@ -82,7 +82,9 @@ Mezzoforte is developed under [GRAFITE Audio](https://github.com/grafite-audio),
 ## License
 
 Mezzoforte is free software distributed under the **GNU Lesser General Public License,
-version 2.1**. See the [LICENSE](LICENSE) file.
+version 3 or later**, like the GRAFITE core. See the [LICENSE](LICENSE) file.
+
+SPDX-License-Identifier: `LGPL-3.0-or-later`
 
 Music symbols derive from Bravura, © Steinberg Media Technologies GmbH, and text uses a subset
 of Libertinus Serif. Both are under the SIL Open Font License 1.1: see

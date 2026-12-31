@@ -6,13 +6,13 @@ end of every block. See the [roadmap](ROADMAP.md) for plans and the [index](INDE
 | Item | Value |
 | --- | --- |
 | Repository | grafite-audio/grafite-mezzoforte |
-| Version | 0.16.0 on `develop` |
+| Version | 0.16.1 on `develop` |
 | `main` | 0.15.0, tried and approved by the owner on 2026-12-31 |
 | Phases | 0 to 5 done; playing and recording wait for GRAFITE. Phase 6, for everybody, has begun |
 | Checks | 160 Node tests, 4 Python tests, the browser check in Chrome on Linux, 654 real scores |
 | Tried by the owner | Chrome on macOS; MIDI files; an M-Audio Axiom 49 of the first generation |
 | Never tried | Firefox, a page-turning pedal, opening our MusicXML in MuseScore itself |
-| Next | A package to install, then a manual with pictures |
+| Next | An easy way to install, then a manual with pictures |
 
 ## What is there
 
@@ -26,9 +26,9 @@ GRAFITE share. Nothing is half finished: the tests pass and the documents match 
 
 ## Open questions for the owner
 
-- **Licence.** Mezzoforte and Corda are under the LGPL 2.1, the GRAFITE core under the LGPL 3
-  or later. The files do not say whether 2.1 means "only" or "or later". It should be settled
-  before the tools share code.
+- **How to install.** Compiled packages are ruled out for now; it must work on macOS, Linux and
+  Windows. Proposed: the editor on GitHub Pages, installable from the browser, and a Python
+  package for who wants it on the computer. The owner has not chosen yet.
 
 ## Known gaps
 

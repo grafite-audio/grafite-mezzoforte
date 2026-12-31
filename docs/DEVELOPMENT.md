@@ -24,6 +24,7 @@ feel that they belong together. What they share, and where the model is:
 | Colours | The dark palette at the top of `web/mezzoforte.css`, the same as in Corda | `corda_lab/web/app.css` in grafite-corda |
 | README | Logo, name, one line, badges; then Overview, Quick start, Documentation as a table, License. Two or three pictures, no manual | The README of [grafite](https://github.com/grafite-audio/grafite) |
 | Documents | `AGENTS.md`, and in `docs/` `INDEX`, `ARCHITECTURE`, `DEVELOPMENT`, `ROADMAP`, `STATUS`; guides in `docs/guides/` | grafite, grafite-corda |
+| Licence | LGPL-3.0-or-later, with the SPDX line in the README | The LICENSE of grafite |
 | Branches | Work on `develop`; `main` only with the owner's approval | All |
 
 When one of these changes in GRAFITE, follow it here. When Mezzoforte needs something new, prefer
@@ -39,13 +40,14 @@ a form that the other tools could take too.
 - Real scores for tests stay on the owner's Mac, in `local/musicxml` and `local/midi`, which git ignores.
   Nothing in `local/` may reach the repository.
 - Extracted parts are not linked to the score.
-- The licence is the LGPL 2.1.
+- The licence is the LGPL, version 3 or later, for all the GRAFITE tools.
 - Chrome on macOS is the reference browser. The owner will check Firefox, on
   macOS and Linux, later. Safari is not planned for now.
 - MIDI: Mezzoforte reads files, and takes notes from a keyboard one step at a time, with the
   duration chosen on screen, as MuseScore does. Quantisation belongs to GRAFITE: when it
   is ready there, its streams will use the same import.
-- When the development is over, there will be a manual for users and a package to install.
+- When the development is over, there will be a manual for users and an easy way to install,
+  the same on macOS, Linux and Windows. No compiled packages for now.
 - The computer comes first. Tablets, and a program without a browser, may come later.
 - In the window, the left inserts and the right changes. See the [architecture](ARCHITECTURE.md).
 
