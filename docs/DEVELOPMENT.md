@@ -195,7 +195,9 @@ python3 tools/compare_verovio.py web/samples/small-waltz.mezzo DIR --chrome PATH
 python3 tools/screenshots.py --chrome PATH
 ```
 
-They use the samples of the repository, never scores of others.
+They use the samples of the repository, never scores of others. The same script goes through the
+first score of the [user guide](guides/user-guide.md), key by key, and stops if the result is not the
+one that the guide promises: change the two together.
 
 ## Things learned the hard way
 

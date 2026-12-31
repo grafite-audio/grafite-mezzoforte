@@ -248,7 +248,7 @@ In this order, one block at a time:
       a user guide of its own
 - [x] An easy way to install on macOS, Linux and Windows, without compiled packages: pip or pipx,
       from GitHub
-- [ ] The user guide with pictures, checked step by step in the editor
+- [x] The user guide with pictures, and a first score checked step by step in the editor
 - [ ] The first public release, with notes on what changed; perhaps on PyPI, for a shorter command
 
 Compiled packages are left out for now. A web version is an open question: see
