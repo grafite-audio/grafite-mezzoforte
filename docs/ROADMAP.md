@@ -249,7 +249,9 @@ In this order, one block at a time:
 - [x] An easy way to install on macOS, Linux and Windows, without compiled packages: pip or pipx,
       from GitHub
 - [x] The user guide with pictures, and a first score checked step by step in the editor
-- [ ] The first public release, with notes on what changed; perhaps on PyPI, for a shorter command
+- [x] The first public release, 0.18.0, with [notes](../CHANGELOG.md) on what changed
+- [ ] A web version on the server of the owner, at grafite-audio.org
+- [ ] Perhaps PyPI, for a shorter command
 
 Compiled packages are left out for now. A web version is an open question: see
 [STATUS](STATUS.md). Other platforms, such as tablets, or a

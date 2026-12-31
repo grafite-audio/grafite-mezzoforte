@@ -89,6 +89,7 @@ The [user guide](docs/guides/user-guide.md) goes through everything else.
 | [Development](docs/DEVELOPMENT.md) | Workflow, rules, tests and layout of the repository |
 | [Roadmap](docs/ROADMAP.md) | What is done and what is planned |
 | [Status](docs/STATUS.md) | Where the work stands |
+| [Changes](CHANGELOG.md) | What is new in each public version |
 
 Mezzoforte is developed under [GRAFITE Audio](https://github.com/grafite-audio), beside the
 [GRAFITE](https://github.com/grafite-audio/grafite) audio framework and

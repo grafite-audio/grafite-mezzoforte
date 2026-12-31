@@ -166,6 +166,12 @@ To check another browser by hand, open the example **Print check**, choose
 python3 -m venv /tmp/mezzo && /tmp/mezzo/bin/pip install . && /tmp/mezzo/bin/grafite-mezzoforte
 ```
 
+## A public version
+
+1. Write what changed for users in [CHANGELOG](../CHANGELOG.md), with the known limits.
+2. When the owner has approved it, move `main` and put the tag `v` with the version number on it.
+3. The owner pushes `main` and the tag, and makes the release on GitHub.
+
 ## Checks before closing a block
 
 ```sh
