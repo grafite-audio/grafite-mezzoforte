@@ -6,13 +6,14 @@ end of every block. See the [roadmap](ROADMAP.md) for plans and the [index](INDE
 | Item | Value |
 | --- | --- |
 | Repository | grafite-audio/grafite-mezzoforte |
-| Version | 0.19.0 on `develop` |
-| `main` | 0.18.0, the first public version, tried and approved by the owner on 2026-12-31 |
+| Version | 0.19.0 |
+| `main` | 0.19.0, tried and approved by the owner on 2026-12-31 |
+| Web version | <https://grafite-audio.org/mezzoforte/>, from `main`, on the Apache server of the owner |
 | Phases | 0 to 5 done; playing and recording wait for GRAFITE. Phase 6, for everybody, has begun |
 | Checks | 160 Node tests, 8 Python tests, the browser check in Chrome on Linux, also on Apache 2.4, 654 real scores |
 | Tried by the owner | Chrome on macOS; MIDI files; an M-Audio Axiom 49 of the first generation |
 | Never tried | Installing on Windows, Firefox, a page-turning pedal, opening our MusicXML in MuseScore itself |
-| Next | The owner puts Mezzoforte on his Apache server; then his list of small corrections |
+| Next | The owner's list of small corrections |
 
 ## What is there
 

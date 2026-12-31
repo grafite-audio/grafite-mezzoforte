@@ -250,7 +250,7 @@ In this order, one block at a time:
       from GitHub
 - [x] The user guide with pictures, and a first score checked step by step in the editor
 - [x] The first public release, 0.18.0, with [notes](../CHANGELOG.md) on what changed
-- [x] A folder for a web server, tried with Apache; the owner puts it on grafite-audio.org
+- [x] A web version, on <https://grafite-audio.org/mezzoforte/>
 - [ ] The list of small corrections of the owner
 - [ ] Perhaps PyPI, for a shorter command
 
