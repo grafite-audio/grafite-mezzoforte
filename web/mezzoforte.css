@@ -137,6 +137,10 @@ button[aria-pressed=true] { border-color: var(--amber); color: var(--amber); }
 .layers button[aria-pressed=true] { border-color: var(--amber); }
 .layers input { padding: 2px 4px; font-size: 12px; }
 .order { display: flex; gap: 2px; }
+.instruments { grid-column: 1 / -1; list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 4px; }
+.instruments li { display: grid; grid-template-columns: minmax(0, 1fr) 46px repeat(4, 21px); gap: 3px; }
+.instruments input { width: 100%; padding: 4px 5px; font-size: 12px; }
+.instruments button { padding: 3px 0; font-size: 12px; }
 
 dialog { border: 1px solid var(--edge); border-radius: 8px; background: var(--panel); color: var(--text); padding: 16px; width: 280px; }
 dialog::backdrop { background: #0008; }

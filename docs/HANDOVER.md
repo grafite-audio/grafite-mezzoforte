@@ -1,18 +1,19 @@
 # Handover
 
 Where development stopped, and what someone needs to start again without the
-conversations that led here. State of 31 December 2026, version 0.12.0. Update this
+conversations that led here. State of 31 December 2026, version 0.13.0. Update this
 file at the end of every block of work.
 
 ## Where things stand
 
-Phases 0 to 4 are done, and so are blocks 1 and 2 of phase 5. Phase 4 brought the clipboard,
+Phases 0 to 4 are done, and so are blocks 1 to 3 of phase 5. Phase 4 brought the clipboard,
 transposition, repeats, clef changes, breaks over the whole piece, MusicXML, PDF and
 parts. A review of version 0.9.0 with 654 real scores followed: quick note entry in long
 scores, pages that are better filled, hairpins tied to time, grace notes, ornaments,
 joined rests. Phase 5 began with the owner's remarks on the window: palettes, tabs, modes,
-help, templates, then views and full screen. Nothing is half finished: the tests pass and the documents match the
-code. Next comes MIDI, block 3 of phase 5 of the
+help, templates, then views, full
+screen and instruments that change at any time. Nothing is half finished: the tests pass and the documents match the
+code. Next comes MIDI, block 4 of phase 5 of the
 [implementation plan](IMPLEMENTATION-PLAN.md). The owner is still collecting remarks.
 
 Read in this order: this file, the [design](DESIGN.md), the plan, then the
@@ -38,6 +39,7 @@ Read in this order: this file, the [design](DESIGN.md), the plan, then the
 - MIDI: Mezzoforte reads files, and takes notes from a keyboard one step at a time, with the
   duration chosen on screen, as MuseScore does. Quantisation belongs to GRAFITE: when it
   is ready there, its streams will use the same import.
+- When the development is over, there will be a manual for users and a package to install.
 - The computer comes first. Tablets, and a program without a browser, may come later.
 - In the window, the left inserts and the right changes. See the design.
 - Work goes on in blocks. Each ends with tests, updated documents and a short
@@ -50,7 +52,7 @@ Read in this order: this file, the [design](DESIGN.md), the plan, then the
   the server. Development tools may need more.
 - `web/model`, `web/layout`, `web/exchange`, `web/render/svg.js`, `pdf.js` and the commands in `web/editor`
   (`commands.js`, `notes.js`, `signs.js`, `clipboard.js`, `measures.js`,
-  `move.js`, `transpose.js`, `templates.js`,
+  `move.js`, `transpose.js`, `templates.js`, `instruments.js`,
   `geometry.js`) never touch the browser,
   so Node can test them.
 - Every change is a list of operations on an immutable document. A command
@@ -84,6 +86,7 @@ Read in this order: this file, the [design](DESIGN.md), the plan, then the
 | What can be written, on the left | `web/editor/palettes.js` |
 | Tabs on the right | `web/editor/properties.js` |
 | Fields and buttons of both | `web/editor/widgets.js` |
+| Instruments of a score | `web/editor/instruments.js` |
 | New scores | `web/editor/templates.js`; their window in `start.js` |
 | Arrangement of the pages, full screen | `web/editor/view.js`, `perform.js` |
 | Menus, help window | `web/editor/menus.js`; the help text is in `web/index.html` |
@@ -98,7 +101,7 @@ node tools/check_corpus.mjs --write
 python3 tools/compare_verovio.py web/samples/small-waltz.mezzo DIR --chrome PATH
 ```
 
-1. `npm test`: 137 Node tests and 4 Python tests. If an intended change moves
+1. `npm test`: 142 Node tests and 4 Python tests. If an intended change moves
    things, regenerate `tests/golden` and look at the difference. Samples that
    should not change must keep the same reference scene.
 2. The browser check drives the real editor in Chrome. Look at the pictures too. It

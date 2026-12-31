@@ -4,6 +4,8 @@ import {staffList} from "../model/music.js";
 import {addLayer, ENSEMBLES, ensembleOf, findItem, moveLayer, reanchor, removeLayer, setEnsemble, setItems, TEXT_PRESETS} from "./commands.js";
 import {clearMeasure, deleteMeasure, insertMeasure} from "./measures.js";
 import {eventIds, locate} from "./notes.js";
+import {addInstrument, FAMILIES, isBracketed, moveInstrument, removeInstrument, toggleBracket} from "./instruments.js";
+import {partLabel} from "./parts.js";
 import {deleteSigns, findSign, setOffset, setSide, setSignText} from "./signs.js";
 import {buttons, chooser, element, field, hint, section} from "./widgets.js";
 
@@ -24,19 +26,13 @@ function settings(app) {
 function scoreSections(app) {
   const {number} = settings(app);
   return [
+    instrumentsSection(app),
     section("Staves",
-      field({label: "Ensemble", kind: "select", wide: true,
-        options: () => [...Object.entries(ENSEMBLES).map(([id, {label}]) => [id, label]),
-          ...(ensembleOf(app.document) ? [] : [["custom", "Custom"]])],
-        enabled: () => !app.document.voices.length,
-        get: () => ensembleOf(app.document) ?? "custom",
-        set: name => { if (name !== "custom") app.commit("Change ensemble", setEnsemble(app.document, name)); }}),
       number("Staff height (mm)", ["style", "staffHeight"], {min: 2, max: 40}),
       number("Between staves", ["style", "staffDistance"]),
       number("Between systems", ["style", "systemDistance"]),
       field({label: "Join empty measures in one rest", kind: "check", wide: true, get: () => Boolean(app.document.style.multiRests),
         set: value => app.commit("Join empty measures", [{op: "set", path: ["style", "multiRests"], value}])})),
-    namesSection(app),
     section("Whole piece", buttons("commands", [{content: "Transpose…", label: "Transpose the whole piece", run: () => app.transpose("piece"), enabled: () => app.document.voices.length > 0}])),
   ];
 }
@@ -74,23 +70,70 @@ function pageSections(app) {
   ];
 }
 
-// Names beside the staves. The fields follow the parts of the score.
-function namesSection(app) {
-  const named = part => (field, label, value = "") => {
-    const get = () => app.document.parts.find(({id}) => id === part)?.[field] ?? value;
-    return {label, kind: "line", maxLength: 60, get, set: next => {
-      if (next !== get()) app.commit("Change part name", [{op: "set", path: ["parts", "#" + part, field], value: next.trim()}]);
-    }};
+// The instruments, from the top of the score: names, order, brackets.
+function instrumentsSection(app) {
+  const {parts} = app.document, refreshers = [];
+  const list = element("ul", {className: "instruments wide"});
+  const current = id => app.document.parts.find(part => part.id === id);
+  const named = (id, name, label) => {
+    const input = element("input", {type: "text", maxLength: 60, title: label});
+    input.setAttribute("aria-label", label);
+    const get = () => current(id)?.[name] ?? "";
+    input.addEventListener("change", () => {
+      const value = input.value.trim();
+      if (value !== get()) app.commit("Change part name", [{op: "set", path: ["parts", "#" + id, name], value}]);
+      input.value = get();
+    });
+    refreshers.push(() => { if (input.value !== get()) input.value = get(); });
+    return input;
   };
-  return section("Instrument names",
-    field({label: "Show", kind: "select", wide: true,
+  parts.forEach(({id}, i) => {
+    const label = partLabel(app.document, id);
+    // The list is built again after a move: the focus stays on the same command.
+    const change = (command, text, make) => () => {
+      app.attempt(() => app.commit(text, make()));
+      document.querySelector(`[data-part="${id}"] [data-instrument="${command}"]`)?.focus();
+    };
+    const button = (command, text, title, run, enabled = true) => {
+      const node = element("button", {type: "button", textContent: text, title: `${title}: ${label}`, disabled: !enabled});
+      node.setAttribute("aria-label", node.title);
+      node.dataset.instrument = command;
+      node.addEventListener("click", run);
+      return node;
+    };
+    const last = i === parts.length - 1;
+    const bracket = button("bracket", "[", "Bracket with the instrument below", change("bracket", "Change bracket", () => toggleBracket(app.document, id)), !last);
+    refreshers.push(() => bracket.setAttribute("aria-pressed", String(isBracketed(app.document, id))));
+    const row = element("li", {}, named(id, "name", `Name, instrument ${i + 1}`), named(id, "shortName", `Short name, instrument ${i + 1}`),
+      button("up", "↑", "Move up", change("up", "Move instrument", () => moveInstrument(app.document, id, -1)), i > 0),
+      button("down", "↓", "Move down", change("down", "Move instrument", () => moveInstrument(app.document, id, 1)), !last),
+      bracket,
+      button("remove", "×", "Remove", () => {
+        const staves = new Set(current(id).staves.map(staff => staff.id)), hadMusic = app.document.voices.some(voice => staves.has(voice.staff));
+        app.attempt(() => { if (app.commit("Remove instrument", removeInstrument(app.document, id)) && hadMusic) app.say(`${label} is gone with its music. Undo brings it back.`); });
+      }, parts.length > 1));
+    row.dataset.part = id;
+    list.append(row);
+  });
+  const add = element("select", {id: "add-instrument"}, new Option("Add an instrument…", ""), ...Object.entries(FAMILIES).map(([family, items]) =>
+    element("optgroup", {label: family}, ...items.map(([name], i) => new Option(name, `${family} ${i}`)))));
+  add.setAttribute("aria-label", "Add an instrument");
+  add.addEventListener("change", () => {
+    const [family, i] = add.value.split(" ");
+    add.value = "";
+    if (family) app.attempt(() => app.commit("Add instrument", addInstrument(app.document, FAMILIES[family][i])));
+  });
+  return section("Instruments", {node: list, refresh() { for (const refresh of refreshers) refresh(); }},
+    {node: element("div", {className: "field wide"}, add), refresh() {}},
+    field({label: "Names beside the staves", kind: "select", wide: true,
       options: () => [["none", "Not shown"], ["first", "On the first system"], ["all", "On all systems, short after the first"]],
       get: () => app.document.style.partNames ?? "none",
       set: value => app.commit("Change part names", [{op: "set", path: ["style", "partNames"], value}])}),
-    ...app.document.parts.flatMap(({id}, i) => {
-      const number = app.document.parts.length > 1 ? ` ${i + 1}` : "";
-      return [field(named(id)("name", `Name${number}`)), field(named(id)("shortName", `Short name${number}`))];
-    }));
+    field({label: "Or start from an ensemble", kind: "select", wide: true,
+      options: () => [...Object.entries(ENSEMBLES).map(([id, {label}]) => [id, label]), ...(ensembleOf(app.document) ? [] : [["custom", "Custom"]])],
+      enabled: () => !app.document.voices.length,
+      get: () => ensembleOf(app.document) ?? "custom",
+      set: name => { if (name !== "custom") app.commit("Change ensemble", setEnsemble(app.document, name)); }}));
 }
 
 // Notes: commands that move them as they are. Their values are in the palette.

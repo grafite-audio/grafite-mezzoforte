@@ -1,6 +1,6 @@
 # Mezzoforte implementation plan
 
-Six phases, each closed by a concrete check. Phase 1 gives the first usable
+Seven phases, each closed by a concrete check. Phase 1 gives the first usable
 prototype; from phase 2 the editor writes real music.
 
 | Phase | Result | Status |
@@ -10,7 +10,8 @@ prototype; from phase 2 the editor writes real music.
 | 2 One voice | Write and print a melody | Done in Chrome |
 | 3 More voices and signs | Complete piano page | Done in Chrome |
 | 4 Refinement and exchange | MusicXML, direct PDF, better breaks | Done in Chrome |
-| 5 Window, views, MIDI | An editor that is comfortable to use, and reads MIDI | Blocks 1 and 2 done |
+| 5 Window, views, MIDI | An editor that is comfortable to use, and reads MIDI | Blocks 1 to 3 done |
+| 6 For everybody | A manual and a package to install | |
 
 ## Phase 0: foundations
 
@@ -182,7 +183,6 @@ Block 1, the window, done in Chrome:
 Known limits:
 
 - Templates are fixed. Users cannot add their own.
-- The instruments can be chosen only before the first note.
 
 Block 2, views, done in Chrome:
 
@@ -195,7 +195,17 @@ Known limits:
   size or a larger staff.
 - Not tried with a real pedal.
 
-Block 3, MIDI. Quantisation is left to GRAFITE. Mezzoforte reads music that already fits a
+Block 3, instruments, done in Chrome:
+
+- [x] Instruments added, removed and moved in a score with notes
+- [x] Brackets joined and split
+
+Known limits:
+
+- An instrument keeps the number of staves it started with.
+- Transposing instruments show the notes as they are written.
+
+Block 4, MIDI. Quantisation is left to GRAFITE. Mezzoforte reads music that already fits a
 grid, from a file or, with the same code, from a stream of GRAFITE.
 
 - [ ] MIDI files from **Open…**, with a choice of tracks, staves and hands
@@ -209,6 +219,16 @@ Later:
 **Exit check:** a MIDI file written from one of the samples comes back with its notes,
 durations and staves. Playback needs the musical transport that the GRAFITE core does
 not have yet; import and step entry do not.
+
+## Phase 6: for everybody
+
+When the development is over:
+
+- [ ] A manual for users
+- [ ] A package to install, so that nobody needs Python or a terminal
+
+The form of the package is still to be chosen. Other platforms, such as tablets, or a
+program without a browser can be weighed then.
 
 ## Risks
 

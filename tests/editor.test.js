@@ -141,6 +141,6 @@ test("PNG files carry their resolution", () => {
 });
 
 test("commands and geometry never touch the browser", () => {
-  for (const file of ["clipboard.js", "commands.js", "geometry.js", "measures.js", "move.js", "notes.js", "signs.js", "templates.js", "transpose.js"])
+  for (const file of ["clipboard.js", "commands.js", "geometry.js", "instruments.js", "measures.js", "move.js", "notes.js", "signs.js", "templates.js", "transpose.js"])
     assert.ok(!/\b(window|localStorage|createElement|querySelector|addEventListener)\b/.test(read(`../web/editor/${file}`)));
 });

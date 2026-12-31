@@ -87,6 +87,14 @@ Click a measure beside its notes, or select notes in it. The Measures palette th
 - **Ending**: `1`, `1, 2` or `1-3`. Select notes in all its measures first.
 - **After this measure**: a new system or a new page.
 
+## Choose the instruments
+
+The **Score** tab lists them from the top, with their names and short names. You can add
+one, move it with **↑** and **↓**, or remove it with its music, at any time: a new
+instrument goes to its usual place and rests until you write in it. **[** joins an
+instrument with the next one with a bracket. All notes are the written ones: transposing
+instruments are not transposed for you.
+
 ## Add signs
 
 Select one or more notes, then use the Signs and Text palettes or

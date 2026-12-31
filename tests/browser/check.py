@@ -357,6 +357,28 @@ def check_window(page, url, shot):
     page.click("[data-choice=notes]")
     assert page.is_visible("#palette")
 
+    # Instruments come and go in a score with notes.
+    new_score(page, "quartet")
+    page.locator("#pages").focus()
+    for key in "n5cdef":
+        press(key)
+    press("Escape")
+    choose(page, "score")
+    names = lambda: page.locator('.instruments [aria-label^="Name"]').evaluate_all("all => all.map(input => input.value)")
+    page.select_option("#add-instrument", label="Flute")
+    page.select_option("#add-instrument", label="Piano")
+    assert names() == ["Flute", "Violin I", "Violin II", "Viola", "Cello", "Piano"], names()
+    page.wait_for_timeout(100)
+    shot("instruments")
+    page.locator('.instruments [title="Move down: Flute"]').focus()
+    press("Enter"); press("Enter")
+    assert names()[:3] == ["Violin I", "Violin II", "Flute"] and page.evaluate("document.activeElement.title") == "Move down: Flute", names()
+    page.click('.instruments [title="Remove: Violin I"]')
+    assert "Undo brings it back" in page.inner_text("#notice") and names()[0] == "Violin II"
+    assert page.locator('.page [data-id="n1"]').count() == 0
+    page.click("#undo")
+    assert page.locator('.page [data-id="n1"]').count() == 1
+
     # Pages one under the other, side by side, two at a time.
     new_score(page)
     choose(page, "page")
@@ -614,9 +636,10 @@ def check_signs(page, url, shot):
 
     # Names beside the staves.
     choose(page, "score")
-    field("Name").fill("Voice")
-    field("Name").press("Tab")
-    field("Show").select_option("first")
+    name = page.locator('.instruments [aria-label^="Name"]').first
+    name.fill("Voice")
+    name.press("Tab")
+    field("Names beside").select_option("first")
     wait_for(page, "[...document.querySelectorAll('.page text')].some(text => text.textContent === 'Voice')")
     for sample in ["small-waltz", "twinkle"]:
         open_sample(page, sample)

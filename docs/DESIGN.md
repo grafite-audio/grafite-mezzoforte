@@ -284,6 +284,12 @@ holds the document, the mode and the view.**
 
 Both panels can be closed, and the browser remembers it.
 
+**Instruments** (`instruments.js`) can change at any time. A new one goes to its usual place,
+in the order of chamber music: winds, voices, strings, keyboards. Its measures need no
+data, because a staff without events rests. Tempo marks belong to everybody, so they
+follow the first staff. An instrument that moves inside a bracket stays in it; one that
+passes its edge leaves it.
+
 **Views.** The arrangement of the pages is only a matter of style sheets: every command works
 on the page under the pointer, wherever it is. Full screen (`perform.js`) is apart from the
 editor. It shows the pages as they print, one or two depending on the shape of the
