@@ -169,7 +169,9 @@ millimetres.
 7. **Pages** (`../layout.js`): staves and systems stand as close as their
    outlines allow, so a low note may use the room beside a high one. Every page but the
    last is spread to its full height: most of the room goes between systems, less between
-   parts and little inside a part.
+   parts and little inside a part. The last page takes the distances of the page before; an
+   only page gets some air between its systems. Ink may enter the bottom margin a little, but
+   never a text there.
 
 The spacing rule is the one that
 [LilyPond documents](https://lilypond.org/doc/v2.27/Documentation/notation/horizontal-spacing-overview):
@@ -197,7 +199,8 @@ the final positions.
 - **Tuplets** show a bracket unless a single beam joins all their notes.
 - **Two voices** point their stems, ties and tuplets outwards: the first up, the
   second down. This happens only in measures where the second voice has
-  something to show.
+  something to show. A second voice in a measure where the first was never written is alone:
+  free stems, and no rest for the first.
 - **Voices that meet:** equal notes share one head. A second puts the lower voice
   to the right, so that the stems meet. Crossed voices put the first one to the
   right. Different values on the same pitch stand side by side.
@@ -212,8 +215,9 @@ the final positions.
   in the accidentals of the measure. Their slur goes to the side of the heads.
 - **A trill line** ends before the next note or barline. Repeated notes share one line.
 - **Joined rests** stop at any signature, clef, repeat, ending, break or mark.
-- **Slurs** go above, unless all their stems point up. The curve rises until it
-  clears what is under it, and its ends move only when it would become too round.
+- **Slurs** go above, unless all their stems point up. Of the curves that clear
+  what is under them, the one that changes least is drawn: rounder at one side first, and only
+  then with its ends further from the notes.
 - **From the notes outwards** come fingering, slurs, dynamics with hairpins and
   words, lyrics below, chord symbols and tempo marks above. Dynamics go above the
   staff when it has lyrics.
@@ -226,6 +230,7 @@ the final positions.
 - **A change to C major** cancels the old signature with naturals. Other changes
   show only the new one.
 - **The last barline** is final unless the measure says otherwise.
+- **A hyphen** at the start of a system is left out where it would touch the syllable.
 - **A clef that changes** is smaller. At the start of a measure it stands before the
   barline, so at the end of a system it also announces the change.
 - **New signatures** at the start of a system are announced after the last barline of

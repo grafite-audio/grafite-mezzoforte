@@ -35,11 +35,12 @@ function paginate(document, systems, warnings) {
   const {page, style} = document;
   const space = style.staffHeight / 4, free = OVERHANG * space;
   const pages = [];
-  const limit = number => Math.min(page.height - page.margins.bottom, (footerTop(document, number) ?? Infinity) - FOOTER_GAP);
+  // How far down a system may reach. A little ink may enter the margin, but not a text there.
+  const limit = number => Math.min(page.height - page.margins.bottom + free, (footerTop(document, number) ?? Infinity) - FOOTER_GAP);
   let current = null;
   for (const system of systems) {
     let bottom = limit(pages.length);
-    const lowest = system.height + Math.max(0, system.down - free);
+    const lowest = system.height + Math.max(free, system.down);
     if (current && system.newPage) current.forced = true;
     else if (current) {
       const last = current.at(-1);
@@ -61,16 +62,25 @@ function paginate(document, systems, warnings) {
   }
   const wide = placed => placed.forced && placed.spare > style.systemDistance * (placed.length - 1);
   const parts = staffList(document).map(({part}) => part.id);
-  for (const placed of pages.slice(0, -1).filter(placed => !wide(placed))) spread(placed, style, parts);
+  let usual = {system: style.systemDistance * LAST_AIR, part: 0, staff: 0};
+  pages.forEach((placed, i) => {
+    const isLast = i === pages.length - 1;
+    // The last page, and one that ended early, take the distances of the page before.
+    if (isLast || wide(placed)) spread(placed, parts, usual);
+    else usual = {...usual, ...spread(placed, parts, {system: Infinity, part: style.staffDistance, staff: style.staffDistance * 0.5})};
+    usual.system = Math.min(usual.system, style.systemDistance);
+  });
   return pages;
 }
 
 // Shares the room left on a page: most of it between the systems, some between
 // parts and a little between the staves of one part, each within a limit.
+// Returns how much each kind got.
 const SHARES = {system: 1, part: 0.6, staff: 0.3};
-function spread(placed, {staffDistance}, parts) {
-  const gaps = placed.flatMap(({system}, i) => [...i ? [{kind: "system", most: Infinity}] : [],
-    ...system.tops.slice(1).map((_, row) => parts[row] === parts[row + 1] ? {kind: "staff", most: staffDistance * 0.5} : {kind: "part", most: staffDistance})]);
+const LAST_AIR = 0.6;     // of the least distance of systems, added on an only page with room
+function spread(placed, parts, most) {
+  const gaps = placed.flatMap(({system}, i) => [...i ? [{kind: "system", most: most.system}] : [],
+    ...system.tops.slice(1).map((_, row) => parts[row] === parts[row + 1] ? "staff" : "part").map(kind => ({kind, most: most[kind]}))]);
   for (const gap of gaps) gap.extra = 0;
   let spare = placed.spare;
   for (let open = gaps; open.length && spare > 0.01; open = open.filter(gap => gap.extra < gap.most)) {
@@ -90,6 +100,8 @@ function spread(placed, {staffDistance}, parts) {
     item.system = {...item.system, tops};
     moved += inside;
   });
+  // A page with one system says nothing about the distance of systems.
+  return Object.fromEntries(gaps.map(({kind, extra}) => [kind, extra]));
 }
 
 function drawMusic(document, {system, y}, margin) {

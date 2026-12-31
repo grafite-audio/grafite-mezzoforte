@@ -56,7 +56,9 @@ function separate(upper, lower) {
 function restPosition(event, others) {
   if (!event.forced) return MIDDLE;
   const whole = event.measureRest || (event.base[0] === 1 && event.base[1] === 1);
-  const reach = whole ? 3 : 5;       // half the height of the sign, and a space
+  const [, bottom, , top] = whole ? [0, 0, 0, 0] : glyphs[RESTS[event.base.join("/")] ?? "rest256th"].bbox;
+  // Half the height of the sign, and a space; more for the signs with many hooks.
+  const reach = whole ? 3 : Math.max(5, Math.ceil((event.forced === "up" ? -bottom : top) * 2) + 2);
   const even = (value, direction) => value % 2 === 0 ? value : value + direction;
   const positions = others.flatMap(other => other.notes.map(note => note.position));
   return event.forced === "up"

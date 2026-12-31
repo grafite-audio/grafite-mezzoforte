@@ -14,6 +14,7 @@ const SIZES = {lyric: 2, chord: 2.2, tempo: 2.3, direction: 2, fingering: 1.6};
 const VERSE_STEP = 2.4, SYLLABLE_GAP = 0.7, HYPHEN = 0.7, HYPHEN_ROOM = 1.6;
 const LETTERS = {p: "dynamicPiano", m: "dynamicMezzo", f: "dynamicForte", s: "dynamicSforzando", r: "dynamicRinforzando", z: "dynamicZ"};
 const ENDING = {size: 1.7, hook: 2, gap: 0.5};    // brackets over first and second endings
+const WORD_GAP = 0.6;       // beside words
 const DYNAMIC_HALF = 1.2;    // half the height kept for a line of dynamics
 
 // ---- What marks look like ----
@@ -108,37 +109,52 @@ export const bezier = ([a, b, c, d], t) => {
   return u * u * u * a + 3 * u * u * t * b + 3 * u * t * t * c + t * t * t * d;
 };
 
+// Ways to clear what is under a slur, the least visible first: how much rounder it
+// is at its start and at its end, and how far each end leaves its note.
+const STEPS = [0, 0.4, 0.8, 1.3, 1.9, 2.6, 3.5, 4.6, 6], LIFTS = [0, 0.25, 0.5, 0.8, 1.2, 1.8, 2.6, 4, 6, 9];
+const SLUR_WAYS = STEPS.flatMap(first => STEPS.flatMap(second => LIFTS.flatMap(start => LIFTS.map(end => ({first, second, start, end,
+  cost: Math.max(first, second) + Math.abs(first - second) * 0.6 + (start + end) * 1.6})))))
+  .filter(({first, second, start, end}) => Math.abs(first - second) <= 2 && (!start || !end || Math.max(start, end) <= 2 * Math.min(start, end))).sort((a, b) => a.cost - b.cost);
+
 function drawSlur(x1, y1, x2, y2, up, skyline) {
   const sign = up ? -1 : 1, width = Math.max(x2 - x1, 1);
   // A steep slur starts further out on its inner side.
-  const steep = width * 0.5;
+  const steep = width * 0.8;
   if (Math.abs(y2 - y1) > steep) {
     const outer = up ? Math.min(y1, y2) : Math.max(y1, y2);
     if (y1 !== outer) y1 = outer - sign * steep; else y2 = outer - sign * steep;
   }
   const between = skyline.boxes.filter(([x, , w]) => x + w > x1 + 0.7 && x < x2 - 0.7);
   const shoulder = Math.min(width * 0.3, 6);
-  let height = Math.min(0.9 + width * 0.05, 2.2);
-  const blocked = () => {
-    const xs = [x1, x1 + shoulder, x2 - shoulder, x2], ys = [y1, y1 + sign * height / 0.75, y2 + sign * height / 0.75, y2];
-    for (let t = 0.06; t < 0.95; t += 0.04) {
-      const x = bezier(xs, t), y = bezier(ys, t);
-      for (const [left, top, w, h] of between)
-        if (x > left - 0.15 && x < left + w + 0.15 && (up ? y > top - 0.35 : y < top + h + 0.35)) return true;
-    }
-    return false;
-  };
-  for (let i = 0; i < 40 && blocked(); i++) {
-    height += 0.25;
-    // Very round slurs look wrong: lift the ends as well.
-    if (height > Math.max(2, width * 0.2)) { y1 += sign * 0.25; y2 += sign * 0.25; height -= 0.15; }
+  const natural = Math.min(0.9 + width * 0.05, 2.2), roundest = Math.max(2, width * 0.25);
+  const xs = [x1, x1 + shoulder, x2 - shoulder, x2];
+  // The points of the curve, and how far out it has to be at each.
+  const points = [];
+  const count = Math.max(24, Math.min(120, Math.ceil(width / 0.6)));      // no head falls between two points
+  for (let i = 0; i <= count; i++) {
+    const t = 0.02 + 0.96 * i / count, x = bezier(xs, t), air = t < 0.04 || t > 0.96 ? 0.15 : 0.35, under = between.filter(([left, , w]) => x > left - 0.15 && x < left + w + 0.15);
+    if (under.length) points.push({t, least: up ? Math.max(...under.map(([, top]) => air - top)) : Math.max(...under.map(([, top, , h]) => top + h + air))});
   }
+  const shapeOf = ({first, second, start, end}) => {
+    const a = y1 + sign * start, b = y2 + sign * end;
+    return [a, a + sign * (natural + first) / 0.75, b + sign * (natural + second) / 0.75, b];
+  };
+  // Where nothing else helps, the whole slur moves out.
+  const lifted = () => {
+    const ys = shapeOf(SLUR_WAYS[0]), lift = Math.max(0, ...points.map(({t, least}) => least - bezier(ys, t) * sign));
+    return {first: 0, second: 0, start: lift, end: lift};
+  };
+  const clears = ys => points.every(({t, least}) => bezier(ys, t) * sign >= least);
+  const way = SLUR_WAYS.find(item => natural + Math.max(item.first, item.second) <= roundest && clears(shapeOf(item))) ?? SLUR_WAYS.find(item => clears(shapeOf(item))) ?? lifted();
+  const middle = shapeOf(way);
+  [y1, y2] = [middle[0], middle[3]];
+  const rounds = [natural + way.first, natural + way.second];
   const {slurEndpointThickness: thin, slurMidpointThickness: thick} = defaults;
-  const outer = sign * (height + thick / 2) / 0.75, inner = sign * (height - thick / 2) / 0.75;
-  const curve = path([["M", x1, y1], ["C", x1 + shoulder, y1 + outer, x2 - shoulder, y2 + outer, x2, y2], ["L", x2, y2 - sign * thin / 2],
-    ["C", x2 - shoulder, y2 + inner, x1 + shoulder, y1 + inner, x1, y1 - sign * thin / 2], ["Z"]]);
+  const outer = rounds.map(height => sign * (height + thick / 2) / 0.75), inner = rounds.map(height => sign * (height - thick / 2) / 0.75);
+  const curve = path([["M", x1, y1], ["C", x1 + shoulder, y1 + outer[0], x2 - shoulder, y2 + outer[1], x2, y2], ["L", x2, y2 - sign * thin / 2],
+    ["C", x2 - shoulder, y2 + inner[1], x1 + shoulder, y1 + inner[0], x1, y1 - sign * thin / 2], ["Z"]]);
   // Later signs keep clear of the curve, not of the whole box around it.
-  const pieces = 12, xs = [x1, x1 + shoulder, x2 - shoulder, x2], ys = [y1, y1 + outer, y2 + outer, y2];
+  const pieces = 12, ys = [y1, y1 + outer[0], y2 + outer[1], y2];
   const shape = Array.from({length: pieces}, (_, i) =>
     line(bezier(xs, i / pieces), bezier(ys, i / pieces), bezier(xs, (i + 1) / pieces), bezier(ys, (i + 1) / pieces), thick));
   return {curve, shape};
@@ -278,12 +294,13 @@ export function drawMarks(system, rows, {spans, marks, orderOf, indexOf, lyricSt
     while (waiting.length) {
       const level = [], later = [];
       for (const sign of waiting)
-        (level.some(other => sign.x1 < other.x2 + 0.2 && other.x1 < sign.x2 + 0.2) ? later : level).push(sign);
+        (level.some(other => { const gap = sign.words || other.words ? WORD_GAP : 0.2; return sign.x1 < other.x2 + gap && other.x1 < sign.x2 + gap; }) ? later : level).push(sign);
       level.sort((a, b) => a.x1 - b.x1);
       for (let i = 0; i < level.length;) {
         let end = level[i].x2, j = i + 1;
         while (level[j]?.x1 - end < 2.5) end = level[j++].x2;
-        const y = above ? skyline.top(level[i].x1, end) - 0.5 - DYNAMIC_HALF : skyline.bottom(level[i].x1, end) + 0.6 + DYNAMIC_HALF;
+        const pad = level[i].words ? WORD_GAP : 0, from = level[i].x1 - pad, to = end + pad;
+        const y = above ? skyline.top(from, to) - 0.5 - DYNAMIC_HALF : skyline.bottom(from, to) + 0.6 + DYNAMIC_HALF;
         for (const item of level.slice(i, j).map(sign => sign.draw(y))) add(row, item);
         i = j;
       }
@@ -392,6 +409,8 @@ export function drawMarks(system, rows, {spans, marks, orderOf, indexOf, lyricSt
         const connect = (kind, x1, next) => {
           const x2 = next ? syllableCentre(next.entry) - next.half : system.end - 0.3;
           if (kind === "hyphen") {
+            // At the start of a system, only where it does not touch the syllable.
+            if (x1 < system.start && x2 - x1 < HYPHEN * 2) return;
             const count = Math.max(1, Math.floor((x2 - x1) / 9));
             for (let i = 0; i < count; i++) {
               const middle = x1 + (x2 - x1) * (i + 0.5) / count;

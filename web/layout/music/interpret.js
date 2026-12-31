@@ -91,9 +91,10 @@ function interpretGraces(list, voice, forced, notesOf) {
 }
 
 // Interprets the voices of one staff in one measure. With two voices the
-// first has its stems up and the second down. `clefAt` gives the clef of a moment.
+// first has its stems up and the second down; a second voice without a first
+// is alone on the staff. `clefAt` gives the clef of a moment.
 function interpretStaff(sources, context, clefAt, tied, joined) {
-  const two = Boolean(sources[1]?.events.some(event => !event.hidden));
+  const two = Boolean(sources[0]?.events.length) && Boolean(sources[1]?.events.some(event => !event.hidden));
   const voices = sources.map((voice, i) => {
     const items = timeline(voice?.events ?? [], context.length);
     const forced = two ? ["up", "down"][i] : null;

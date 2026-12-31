@@ -197,12 +197,12 @@ function drawSystem(system, staves, {ties, ...around}, width, isFirst, isLast) {
       });
     } else measure.staves.forEach((staff, i) => {
       const placed = measure.cells[i].flatMap(({plans, column}) => plans.map(plan => ({event: plan.event, plan, x: xs[column]})));
-      // A silent first voice, and any whole-measure rest, stand in the middle.
+      // Silence, and any whole-measure rest, stand in the middle.
       const [first, second] = staff.voices;
-      const rests = [first.events.length ? first.events.find(event => event.measureRest) : {...SILENCE, forced: first.forced},
+      const rests = [first.events.length ? first.events.find(event => event.measureRest) : second.events.some(event => !event.hidden) ? null : SILENCE,
         second.events.find(event => event.measureRest)].filter(event => event && !event.hidden);
       for (const event of rests) {
-        const plan = planMeasureRest(event, staff.voices.filter(voice => voice.forced !== event.forced).flatMap(voice => voice.events));
+        const plan = planMeasureRest(event, staff.voices.filter(voice => !voice.events.includes(event)).flatMap(voice => voice.events));
         placed.push({event, plan, x: (contentStart + x - plan.right) / 2});
       }
       const drawn = drawEvents(placed);

@@ -8,7 +8,7 @@ import {drawClef, SMALL_CLEF} from "./shapes.js";
 const INCREMENT = 1.2, SHORTEST = 2;
 const CLEARANCE = 0.35;        // between the shapes of neighbouring events
 const BEFORE_BARLINE = 0.8, AFTER_BARLINE = 1;
-const CLEF_GAP = 0.45;         // between a clef and the notes after it
+const CLEF_GAP = 0.6;          // around a clef inside a measure
 const EMPTY_IDEAL = 9, EMPTY_MINIMUM = 5;
 
 const toNumber = ([n, d]) => n / d;
@@ -60,6 +60,7 @@ export function planMeasure(measure, base, extra = {tracks: [], onsets: []}) {
       if (!cell) planned.push(cell = {onset, plans: [], left: 0, right: 0});
       cell.left += CLEF_GAP + drawClef(clef, 0, SMALL_CLEF).width;
       cell.clef = {clef, x: -cell.left};
+      cell.left += CLEF_GAP - CLEARANCE;
     }
     return planned.sort((a, b) => compare(a.onset, b.onset));
   });

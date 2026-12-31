@@ -1,18 +1,19 @@
 # Handover
 
 Where development stopped, and what someone needs to start again without the
-conversations that led here. State of 31 December 2026, version 0.14.1. Update this
+conversations that led here. State of 31 December 2026, version 0.15.0. Update this
 file at the end of every block of work.
 
 ## Where things stand
 
-Phases 0 to 4 are done, and so are blocks 1 to 4 of phase 5. Phase 4 brought the clipboard,
+Phases 0 to 4 are done, and so are blocks 1 to 5 of phase 5. Phase 4 brought the clipboard,
 transposition, repeats, clef changes, breaks over the whole piece, MusicXML, PDF and
 parts. A review of version 0.9.0 with 654 real scores followed: quick note entry in long
 scores, pages that are better filled, hairpins tied to time, grace notes, ornaments,
 joined rests. Phase 5 began with the owner's remarks on the window: palettes, tabs, modes,
 help, templates, then views, full
-screen, instruments that change at any time, then MIDI files and keyboards. Nothing is half finished: the tests pass and the documents match the
+screen, instruments that change at any time, then MIDI files and keyboards, and a review of graphic
+placement on real pages. Nothing is half finished: the tests pass and the documents match the
 code. The owner tried MIDI files and his keyboard, an M-Audio Axiom 49 of the first
 generation, and is collecting remarks. What is left is in the
 [implementation plan](IMPLEMENTATION-PLAN.md).
@@ -80,7 +81,8 @@ Read in this order: this file, the [design](DESIGN.md), the plan, then the
 | System breaks | `breakSystems` in `web/layout/music/systems.js` |
 | Where signs go | `web/layout/music/marks.js`; articulations and ornaments in `shapes.js` |
 | Grace notes | `interpretGraces` in `interpret.js`, `planGraces` in `cells.js`; `addGrace` in `web/editor/notes.js` |
-| Page breaks | `paginate` in `web/layout/layout.js` |
+| How a slur finds its shape | `drawSlur` in `web/layout/music/marks.js` |
+| Page breaks, distances of systems | `paginate` in `web/layout/layout.js` |
 | MusicXML | `web/exchange/`; reading and writing are separate files |
 | MIDI files | `midi-file.js` and `midi-read.js` in `web/exchange/`; the window in `web/editor/midi-window.js` |
 | MIDI keyboards | `web/editor/midi-keyboard.js`, `enterKeys` in `note-input.js`, the button in `web/main.js` |
@@ -104,7 +106,7 @@ node tools/check_corpus.mjs --write
 python3 tools/compare_verovio.py web/samples/small-waltz.mezzo DIR --chrome PATH
 ```
 
-1. `npm test`: 153 Node tests and 4 Python tests. If an intended change moves
+1. `npm test`: 160 Node tests and 4 Python tests. If an intended change moves
    things, regenerate `tests/golden` and look at the difference. Samples that
    should not change must keep the same reference scene.
 2. The browser check drives the real editor in Chrome. Look at the pictures too. It
@@ -113,7 +115,7 @@ python3 tools/compare_verovio.py web/samples/small-waltz.mezzo DIR --chrome PATH
    `tests/signs.test.js` from 60 to 1500 for one run: rare collisions show up only
    there. Slurs are outside that test and need the eye.
 4. The corpus check reads, lays out and exports the real scores in `local/musicxml` in
-   one or two minutes. Compare its report with the one of the version before.
+   one or two minutes. Most `slur` lines are ends that only brush an accidental. Compare its report with the one of the version before.
 5. Compare a page with Verovio. It is a second opinion, not a target.
 
 ## Things learned the hard way

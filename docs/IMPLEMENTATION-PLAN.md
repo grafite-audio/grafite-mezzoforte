@@ -10,7 +10,7 @@ prototype; from phase 2 the editor writes real music.
 | 2 One voice | Write and print a melody | Done in Chrome |
 | 3 More voices and signs | Complete piano page | Done in Chrome |
 | 4 Refinement and exchange | MusicXML, direct PDF, better breaks | Done in Chrome |
-| 5 Window, views, MIDI | An editor that is comfortable to use, and reads MIDI | Blocks 1 to 4 done; playing and recording wait for GRAFITE |
+| 5 Window, views, MIDI | An editor that is comfortable to use, and reads MIDI | Blocks 1 to 5 done; playing and recording wait for GRAFITE |
 | 6 For everybody | A manual and a package to install | |
 
 ## Phase 0: foundations
@@ -217,6 +217,19 @@ Known limits:
 - Two voices for each staff at most. A third line joins the closest one.
 - Drums stand on a staff at their usual places, with ordinary heads.
 - Free performances are not transcribed.
+
+Block 5, a review of graphic placement on real pages, with Verovio as a second opinion:
+
+- [x] Slurs shaped by the notes under them, closer to their ends
+- [x] Air between the systems of a last page; music clear of texts at the foot
+- [x] Clefs inside a measure, words beside dynamics, rests with many hooks, hyphens at the start of a system
+- [x] A second voice alone on its staff
+- [x] The corpus check also looks at slurs, beams and page texts
+
+Known limits:
+
+- A beam goes over a clef that changes inside its group, as in most programs.
+- Slurs may still touch an accidental at their very ends.
 
 Later:
 
