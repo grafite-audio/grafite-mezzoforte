@@ -87,6 +87,7 @@ a form that the other tools could take too.
 | `web/samples/` | Sample documents |
 | `tools/extract_fonts.py` | Regenerates the font data |
 | `tools/check_corpus.mjs` | Reads and lays out many scores, and reports problems |
+| `tools/build_site.py` | Prepares the folder for a [web server](guides/web-server.md) |
 | `tools/screenshots.py` | Makes the pictures in `docs/images` |
 | `tools/compare_verovio.py` | Draws a score next to Verovio's version |
 | `local/` | Files for local tests, never in the repository |
@@ -181,7 +182,7 @@ node tools/check_corpus.mjs --write
 python3 tools/compare_verovio.py web/samples/small-waltz.mezzo DIR --chrome PATH
 ```
 
-1. `npm test`: 160 Node tests and 7 Python tests. If an intended change moves
+1. `npm test`: 160 Node tests and 8 Python tests. If an intended change moves
    things, regenerate `tests/golden` and look at the difference. Samples that
    should not change must keep the same reference scene.
 2. The browser check drives the real editor in Chrome. Look at the pictures too. It

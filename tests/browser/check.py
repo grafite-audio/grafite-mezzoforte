@@ -1155,10 +1155,11 @@ def main():
     parser = argparse.ArgumentParser()
     parser.add_argument("--chrome")
     parser.add_argument("--shots", type=Path)
+    parser.add_argument("--url", help="check a copy on another server, such as http://127.0.0.1:8081/")
     options = parser.parse_args()
     server = ThreadingHTTPServer(("127.0.0.1", 0), mezzoforte.Handler)
     threading.Thread(target=server.serve_forever, daemon=True).start()
-    url = f"http://127.0.0.1:{server.server_port}/"
+    url = options.url or f"http://127.0.0.1:{server.server_port}/"
 
     with sync_playwright() as playwright:
         launch = {"executable_path": options.chrome} if options.chrome else {"channel": "chrome"}

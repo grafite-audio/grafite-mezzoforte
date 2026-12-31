@@ -177,6 +177,7 @@ dialog form { display: flex; flex-direction: column; gap: 10px; }
 #help[open] { display: flex; }
 #help header { display: flex; justify-content: space-between; align-items: center; padding: 8px 8px 8px 14px; cursor: move; border-bottom: 1px solid var(--edge); touch-action: none; }
 #help h2 { margin: 0; }
+#help a { color: var(--blue); }
 #help header button { border: 0; background: none; font-size: 17px; line-height: 1; }
 #help input { margin: 10px 14px 0; }
 #help nav { display: flex; flex-wrap: wrap; gap: 4px; padding: 8px 14px; }

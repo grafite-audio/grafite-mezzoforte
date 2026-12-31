@@ -2,7 +2,9 @@ import contextlib
 import http.client
 import io
 import json
+import subprocess
 import sys
+import tempfile
 import threading
 import unittest
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
@@ -81,6 +83,23 @@ class ServerTest(unittest.TestCase):
                 self.start("--port", str(other.server_port))
             other.shutdown()
         self.assertIn("Use --port", str(stopped.exception))
+
+    def test_the_folder_for_a_web_server_has_the_same_protections(self):
+        build = [sys.executable, str(ROOT / "tools/build_site.py")]
+        with tempfile.TemporaryDirectory() as folder:
+            site = Path(folder) / "site"
+            for _ in range(2):      # a second time it replaces its own work
+                subprocess.run([*build, str(site)], check=True, capture_output=True)
+            if sys.platform != "win32":
+                self.assertTrue(all(path.stat().st_mode & 0o004 for path in (site, *site.rglob("*"))))
+            settings = (site / ".htaccess").read_text("utf-8")
+            for name, value in mezzoforte.PROTECTIONS.items():
+                self.assertIn(f'{name} "{value}"', settings)
+            # It must also work in a folder of another site.
+            self.assertNotRegex((site / "index.html").read_text("utf-8"), r'(src|href)="/')
+            (Path(folder) / "mine.txt").write_text("keep")
+            self.assertNotEqual(subprocess.run([*build, folder], capture_output=True).returncode, 0)
+            self.assertTrue((Path(folder) / "mine.txt").exists())
 
     def test_the_two_packages_agree_on_the_version(self):
         self.assertEqual(json.loads((ROOT / "package.json").read_text("utf-8"))["version"], mezzoforte.__version__)

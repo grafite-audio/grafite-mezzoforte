@@ -250,7 +250,8 @@ In this order, one block at a time:
       from GitHub
 - [x] The user guide with pictures, and a first score checked step by step in the editor
 - [x] The first public release, 0.18.0, with [notes](../CHANGELOG.md) on what changed
-- [ ] A web version on the server of the owner, at grafite-audio.org
+- [x] A folder for a web server, tried with Apache; the owner puts it on grafite-audio.org
+- [ ] The list of small corrections of the owner
 - [ ] Perhaps PyPI, for a shorter command
 
 Compiled packages are left out for now. A web version is an open question: see

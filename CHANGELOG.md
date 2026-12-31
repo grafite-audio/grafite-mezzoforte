@@ -2,6 +2,11 @@
 
 Public versions only. Until 1.0, anything may still change; scores written with an older version always open.
 
+## Next
+
+- A folder ready for a web server, with [instructions](docs/guides/web-server.md) for Apache.
+- The help has links to the user guide and to the source.
+
 ## 0.18.0, 31 December 2026
 
 The first public version, to try and to comment on.
