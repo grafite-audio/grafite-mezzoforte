@@ -65,6 +65,10 @@ function freeStemEnd(event) {
 const ARTICULATIONS = {staccato: "articStaccato", tenuto: "articTenuto", accent: "articAccent", marcato: "articMarcato", fermata: "fermata"};
 export const ARTICULATION_NAMES = Object.keys(ARTICULATIONS);
 
+const TIE_ROOM = 0.8;
+const hasTie = (event, up) => event.notes.length > 0 && Boolean((up ? event.notes.at(-1) : event.notes[0]).tied) &&
+  tieGoesUp({event, note: up ? event.notes.at(-1) : event.notes[0]}) === up;
+
 function drawArticulations(event, plan, x, items) {
   const names = ARTICULATION_NAMES.filter(name => event.event?.articulations?.includes(name));
   if (!names.length) return;
@@ -82,7 +86,8 @@ function drawArticulations(event, plan, x, items) {
     const sign = up ? -1 : 1;
     const symbol = ARTICULATIONS[name] + (up ? "Above" : "Below");
     const [left, bottom, right, top] = glyphs[symbol].bbox;
-    let edge = edges.get(up) ?? start(up), centreY;
+    // A tie on this side starts between the head and the sign.
+    let edge = edges.get(up) ?? start(up) + (hasTie(event, up) ? sign * TIE_ROOM : 0), centreY;
     const height = top - bottom;
     if ((name === "staccato" || name === "tenuto") && notes.length) {
       centreY = edge + sign * (0.3 + height / 2);

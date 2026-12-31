@@ -116,14 +116,16 @@ test("random music has no collisions and stays on the page", () => {
         for (const barline of barlines) assert.ok(!overlap(box, barline, 0.01), `round ${round}: ${event.id} and a barline`);
       for (const {box: [x, y, w, h], id} of events)
         assert.ok(x >= 15 && x + w <= 195 && y > 0 && y + h < 297, `round ${round}: ${id} is off the page`);
-      // Systems do not run into each other, whatever the ledger lines.
+      // Systems do not run into each other, whatever the ledger lines. They may
+      // interlock, so the shapes are compared one by one.
       const rows = [...new Set(page.slots.map(slot => slot.box[1]))];
-      const reach = rows.map(top => {
+      const systems = rows.map(top => {
         const ids = new Set(page.slots.filter(slot => slot.box[1] === top).flatMap(slot => slot.events.map(event => event.id)));
-        const boxes = events.filter(event => ids.has(event.id)).map(event => event.box);
-        return [Math.min(...boxes.map(box => box[1])), Math.max(...boxes.map(box => box[1] + box[3]))];
+        return events.filter(event => ids.has(event.id)).flatMap(event => event.items.map(boxOf));
       });
-      for (let i = 1; i < reach.length; i++) assert.ok(reach[i - 1][1] < reach[i][0], `round ${round}: systems overlap`);
+      for (let i = 1; i < systems.length; i++)
+        for (const box of systems[i - 1]) for (const other of systems[i])
+          assert.ok(!overlap(box, other, 0.01), `round ${round}: systems overlap`);
     }
     assert.equal(drawn, document.voices.reduce((total, voice) => total + voice.events.length, 0));
   }

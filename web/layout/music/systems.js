@@ -235,15 +235,39 @@ function drawSystem(system, staves, {ties, ...around}, width, isFirst, isLast) {
   if (!isFirst) {
     const label = String(first.number), labelWidth = textWidth(label, NUMBER_SIZE);
     const baseline = Math.min(-2.2, skylines[0].top(0, labelWidth) - 0.4);
-    above[0].push(group([text(label, 0, baseline, NUMBER_SIZE)],
-      [0, baseline - textAscent(NUMBER_SIZE), labelWidth, NUMBER_SIZE], {role: "measure-number"}));
+    const item = group([text(label, 0, baseline, NUMBER_SIZE)],
+      [0, baseline - textAscent(NUMBER_SIZE), labelWidth, NUMBER_SIZE], {role: "measure-number"});
+    above[0].push(item);
+    skylines[0].add(item);
   }
+  const outlines = skylines.map(({boxes}) => outlineOf(boxes));
   // How far each staff reaches above its top line and below its bottom line.
   const reach = rows.map((items, i) => {
     const [, y, , height] = boxOfAll([...items, ...above[i], {box: [0, 0, 1, 4]}]);
     return {up: Math.max(0, -y), down: Math.max(0, y + height - 4)};
   });
-  return {width: x, rows, above, barlines, slots, reach, fits: force !== null, newPage: system.newPage};
+  return {width: x, rows, above, barlines, slots, reach, outlines, fits: force !== null, newPage: system.newPage};
+}
+
+// How far a staff reaches up and down over each space of its width. It lets
+// staves come close where only one of them has something in between.
+const OUTLINE_MARGIN = 0.5;
+function outlineOf(boxes) {
+  const up = [], down = [];
+  for (const [x, y, w, h] of boxes)
+    for (let i = Math.max(0, Math.floor(x - OUTLINE_MARGIN)); i <= x + w + OUTLINE_MARGIN; i++) {
+      up[i] = Math.max(up[i] ?? 0, -y);
+      down[i] = Math.max(down[i] ?? 0, y + h - 4);
+    }
+  return {up, down};
+}
+// The room that two staves need between them. `shift` is how far the second
+// one starts to the right of the first.
+export function roomBetween({down}, {up}, shift = 0) {
+  let room = 0;
+  const by = Math.round(shift);
+  for (let i = 0; i < Math.max(down.length, up.length + by); i++) room = Math.max(room, (down[i] ?? 0) + (up[i - by] ?? 0));
+  return room;
 }
 
 // What drawMarks needs to know about the whole piece.

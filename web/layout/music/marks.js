@@ -163,6 +163,8 @@ export function drawMarks(system, rows, {spans, marks, orderOf, indexOf, lyricSt
     return {mark, row: rowOf.get(mark.staff), order: {measure: indexOf.get(mark.measure), onset: mark.onset}, x: compare(mark.onset, measureOf.get(mark.measure).length) < 0 ? x : end - 1};
   }).sort((a, b) => a.x - b.x);
 
+  // Long words near the end of a system start earlier, to stay on the page.
+  const fitting = (x, width) => Math.max(0, Math.min(x, system.end - width));
   // Where a moment of this system is, also between two columns.
   const xOf = ({measure, onset}) => {
     const {columns, content, end, length} = measureOf.get(measure);
@@ -238,9 +240,11 @@ export function drawMarks(system, rows, {spans, marks, orderOf, indexOf, lyricSt
         const centre = Math.max(x + HEAD_CENTRE, measureOf.get(mark.measure).start + 0.4 - left);
         signs.push({x1: centre + left, x2: centre + left + width, order, dynamic: true,
           draw: y => marked(dynamicSign(mark.text, centre, y + 0.5), mark.id, "mark", mark.offset)});
-      } else if (mark.type === "direction")
-        signs.push({x1: x, x2: x + textWidth(mark.text, SIZES.direction, {italic: true}), words: true,
-          draw: y => marked([words(mark.text, x, y + 0.6, SIZES.direction, {italic: true})], mark.id, "mark", mark.offset)});
+      } else if (mark.type === "direction") {
+        const width = textWidth(mark.text, SIZES.direction, {italic: true}), left = fitting(x, width);
+        signs.push({x1: left, x2: left + width, words: true,
+          draw: y => marked([words(mark.text, left, y + 0.6, SIZES.direction, {italic: true})], mark.id, "mark", mark.offset)});
+      }
     }
     const dynamics = signs.filter(sign => sign.dynamic).sort((a, b) => a.x1 - b.x1);
     for (const {mark, from, to} of hairpins.filter(item => item.row === row)) {
@@ -286,7 +290,7 @@ export function drawMarks(system, rows, {spans, marks, orderOf, indexOf, lyricSt
   rows.forEach((_, row) => {
     const skyline = skylines[row];
     const chords = here.filter(item => item.row === row && item.mark.type === "chord")
-      .map(({mark, x}) => ({mark, x, content: chordText(mark.text)}));
+      .map(({mark, x}) => { const content = chordText(mark.text); return {mark, x: fitting(x, textWidth(content, SIZES.chord)), content}; });
     if (chords.length) {
       const baseline = Math.min(...chords.map(({x, content}) => skyline.top(x, x + textWidth(content, SIZES.chord), -0.6))) - 0.7;
       for (const {mark, x, content} of chords) add(row, marked([words(content, x, baseline, SIZES.chord)], mark.id, "mark", mark.offset));
@@ -295,8 +299,8 @@ export function drawMarks(system, rows, {spans, marks, orderOf, indexOf, lyricSt
     for (const {mark, x} of here.filter(item => item.row === row && item.mark.type === "tempo")) {
       // At the start of a system it stands over the time signature.
       const {start} = measureOf.get(mark.measure);
-      const left = start === 0 && mark.onset[0] === 0 ? Math.max(0, system.start - 2.4) : x;
-      const [, , width] = boxOfAll(tempoSign(mark, left, 0));
+      const [, , width] = boxOfAll(tempoSign(mark, 0, 0));
+      const left = fitting(start === 0 && mark.onset[0] === 0 ? Math.max(0, system.start - 2.4) : x, width);
       const baseline = skyline.top(left, left + width, -0.6) - 0.9;
       add(row, marked(tempoSign(mark, left, baseline), mark.id, "mark", mark.offset));
     }

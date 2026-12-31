@@ -80,14 +80,14 @@ const STATUS = ["incomplete", "complete", "overfull"];
 
 // Interprets the voices of one staff in one measure. With two voices the
 // first has its stems up and the second down. `clefAt` gives the clef of a moment.
-function interpretStaff(sources, context, clefAt, tied) {
+function interpretStaff(sources, context, clefAt, tied, joined) {
   const two = Boolean(sources[1]?.events.some(event => !event.hidden));
   const voices = sources.map((voice, i) => {
     const items = timeline(voice?.events ?? [], context.length);
     const forced = two ? ["up", "down"][i] : null;
     const events = items.map(({event, onset, duration}) => {
       const {base, dots} = event.rest === "measure" ? {base: [1, 1], dots: 0} : notated(event.dur);
-      const notes = (event.notes ?? []).map(note => ({id: note.id, note, position: staffPosition(note, clefAt(onset)), accidental: null}))
+      const notes = (event.notes ?? []).map(note => ({id: note.id, note, position: staffPosition(note, clefAt(onset)), accidental: null, tied: joined.has(note.id)}))
         .sort((a, b) => a.position - b.position);
       return {event, id: event.id, voice: i + 1, forced, hidden: Boolean(event.rest && event.hidden), tuplet: event.tuplet ?? null,
         onset, duration, base, dots, notes, flags: flagsOf(base), measureRest: event.rest === "measure", stem: null, beam: null};
@@ -130,7 +130,7 @@ export function interpret(document) {
   if (document.voices.some(voice => voice.voice > 2)) warnings.add("two-voices-only");
   if (document.voices.some(voice => voice.events.some(event => event.ratio && !event.tuplet))) warnings.add("no-tuplet-marks");
   const ties = findTies(document);
-  const tied = new Set(ties.map(tie => tie.to));
+  const tied = new Set(ties.map(tie => tie.to)), joined = new Set(ties.flatMap(tie => [tie.from, tie.to]));
   const clefs = clefFinder(document);
   const measures = measureContexts(document).map((context, i, all) => ({
     ...context,
@@ -144,7 +144,7 @@ export function interpret(document) {
         ? clefs.at(all[i + 1].id, staff.id) : null,
     })),
     staves: staves.map(staff => interpretStaff([1, 2].map(number => find(context.id, staff.id, number)), context,
-      onset => clefs.at(context.id, staff.id, onset), tied)),
+      onset => clefs.at(context.id, staff.id, onset), tied, joined)),
   }));
   return {staves, measures, ties, warnings};
 }

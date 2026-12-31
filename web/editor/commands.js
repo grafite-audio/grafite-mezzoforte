@@ -19,7 +19,7 @@ export const ENSEMBLES = {
   piano: {label: "Piano", parts: [["Piano", ["G2", "F4"]]]},
   song: {label: "Voice and piano", parts: [["Voice", staff("G2")], ["Piano", ["G2", "F4"]]]},
   quartet: {label: "String quartet", parts: [["Violin I", staff("G2")], ["Violin II", staff("G2")],
-    ["Viola", staff("C3")], ["Cello", staff("F4")]], bracket: {barlines: true}},
+    ["Viola", staff("C3")], ["Cello", staff("F4")]], bracket: {barlines: true}, staffHeight: 6},
   choir: {label: "Choir on two staves", parts: [["Soprano, Alto", staff("G2")], ["Tenor, Bass", staff("F4")]], bracket: {barlines: false}},
 };
 
@@ -102,6 +102,9 @@ export function setEnsemble(document, name) {
   return [...(document.marks ?? []).filter(mark => !kept.has(mark.staff)).map(mark => ({op: "remove", path: ["marks", "#" + mark.id]})),
     ...(document.clefs ?? []).filter(change => !kept.has(change.staff)).map(change => ({op: "remove", path: ["clefs", "#" + change.id]})),
     ...(document.groups ? [{op: "remove", path: ["groups"]}] : []), {op: "set", path: ["parts"], value: parts},
+    // More staves need a smaller size, unless the user chose one.
+    ...(Object.values(ENSEMBLES).concat({}).some(ensemble => (ensemble.staffHeight ?? 7) === document.style.staffHeight)
+      ? [{op: "set", path: ["style", "staffHeight"], value: ENSEMBLES[name].staffHeight ?? 7}] : []),
     ...(bracket ? [{op: "set", path: ["groups"], value: [{id: "g1", from: parts[0].id, to: parts.at(-1).id, ...bracket}]}] : [])];
 }
 

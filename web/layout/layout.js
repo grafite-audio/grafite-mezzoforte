@@ -1,7 +1,8 @@
 // Turns a valid document into a scene. A pure function: the same document
 // always gives the same scene.
 import {headerBottom, isOnPage, placeText} from "./free-items.js";
-import {layoutSystems} from "./music/systems.js";
+import {layoutSystems, roomBetween} from "./music/systems.js";
+import {staffList} from "../model/music.js";
 import {place, round} from "./scene.js";
 import {drawStaves, emptySystem, partNames, systemHeight, systemTops} from "./staves.js";
 
@@ -20,7 +21,7 @@ const firstTop = (document, number) => {
 function measureSystem(system, {staffHeight, staffDistance}, space) {
   const tops = [0];
   for (let i = 1; i < system.reach.length; i++) {
-    const needed = (system.reach[i - 1].down + system.reach[i].up + STAFF_CLEARANCE) * space;
+    const needed = (roomBetween(system.outlines[i - 1], system.outlines[i]) + STAFF_CLEARANCE) * space;
     tops.push(tops[i - 1] + staffHeight + Math.max(staffDistance, needed));
   }
   return {...system, tops, height: tops.at(-1) + staffHeight,
@@ -40,7 +41,8 @@ function paginate(document, systems, warnings) {
     if (current && system.newPage) current.forced = true;
     else if (current) {
       const last = current.at(-1);
-      const gap = Math.max(style.systemDistance, last.system.down + system.up + SYSTEM_CLEARANCE * space);
+      const room = roomBetween(last.system.outlines.at(-1), system.outlines[0], (system.indent - last.system.indent) / space);
+      const gap = Math.max(style.systemDistance, (room + SYSTEM_CLEARANCE) * space);
       const y = last.y + last.system.height + gap;
       if (y + lowest <= bottom + 1e-6) {
         current.push({system, y});
@@ -55,9 +57,36 @@ function paginate(document, systems, warnings) {
     pages.push(current);
   }
   const wide = placed => placed.forced && placed.spare > style.systemDistance * (placed.length - 1);
-  for (const placed of pages.slice(0, -1).filter(placed => !wide(placed)))
-    placed.forEach((item, i) => { if (i) item.y += placed.spare * i / (placed.length - 1); });
+  const parts = staffList(document).map(({part}) => part.id);
+  for (const placed of pages.slice(0, -1).filter(placed => !wide(placed))) spread(placed, style, parts);
   return pages;
+}
+
+// Shares the room left on a page: most of it between the systems, some between
+// parts and a little between the staves of one part, each within a limit.
+const SHARES = {system: 1, part: 0.6, staff: 0.3};
+function spread(placed, {staffDistance}, parts) {
+  const gaps = placed.flatMap(({system}, i) => [...i ? [{kind: "system", most: Infinity}] : [],
+    ...system.tops.slice(1).map((_, row) => parts[row] === parts[row + 1] ? {kind: "staff", most: staffDistance * 0.5} : {kind: "part", most: staffDistance})]);
+  for (const gap of gaps) gap.extra = 0;
+  let spare = placed.spare;
+  for (let open = gaps; open.length && spare > 0.01; open = open.filter(gap => gap.extra < gap.most)) {
+    const unit = spare / open.reduce((total, gap) => total + SHARES[gap.kind], 0);
+    for (const gap of open) {
+      const more = Math.min(unit * SHARES[gap.kind], gap.most - gap.extra);
+      gap.extra += more;
+      spare -= more;
+    }
+  }
+  let moved = 0, next = 0;
+  placed.forEach((item, i) => {
+    if (i) moved += gaps[next++].extra;
+    item.y += moved;
+    let inside = 0;
+    const tops = item.system.tops.map((top, row) => { if (row) inside += gaps[next++].extra; return top + inside; });
+    item.system = {...item.system, tops};
+    moved += inside;
+  });
 }
 
 function drawMusic(document, {system, y}, margin) {
@@ -92,7 +121,7 @@ export function layoutDocument(document) {
       [true, false].map(isFirst => partNames(document, isFirst).width / (style.staffHeight / 4)));
     for (const code of music.warnings) warnings.add(code);
     const placed = paginate(document,
-      music.systems.map((system, i) => measureSystem({...system, first: i === 0}, style, style.staffHeight / 4)), warnings);
+      music.systems.map((system, i) => measureSystem({...system, first: i === 0, indent: partNames(document, i === 0).width}, style, style.staffHeight / 4)), warnings);
     musicPages = placed.length;
     systemsOf = number => (placed[number - 1] ?? []).map(item => drawMusic(document, item, left));
   } else {
