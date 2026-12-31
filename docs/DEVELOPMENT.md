@@ -47,7 +47,7 @@ a form that the other tools could take too.
   duration chosen on screen, as MuseScore does. Quantisation belongs to GRAFITE: when it
   is ready there, its streams will use the same import.
 - When the development is over, there will be a manual for users and an easy way to install,
-  the same on macOS, Linux and Windows. No compiled packages for now.
+  the same on macOS, Linux and Windows: pip or pipx, from GitHub. No compiled packages for now.
 - The computer comes first. Tablets, and a program without a browser, may come later.
 - In the window, the left inserts and the right changes. See the [architecture](ARCHITECTURE.md).
 
@@ -72,7 +72,9 @@ a form that the other tools could take too.
 
 | Path | Contents |
 | --- | --- |
-| `run.py` | Local web server, read-only |
+| `run.py` | Starts Mezzoforte from the repository |
+| `python/grafite_mezzoforte/` | Local web server, read-only, and the `grafite-mezzoforte` command |
+| `pyproject.toml` | The Python package. `web/` enters it as it is |
 | `web/model/` | Document, validation, operations, undo |
 | `web/layout/` | From document to scene; no browser access |
 | `web/layout/music/` | Voices, beams, stems, spacing, systems, signs |
@@ -155,6 +157,15 @@ To check another browser by hand, open the example **Print check**, choose
 **Print…** and measure the result: the block of staves must be exactly
 100 × 100 mm.
 
+## The Python package
+
+`pip install .` puts `web/` inside the package, without copies in the repository. The version is in
+`python/grafite_mezzoforte/__init__.py` and in `package.json`: a test keeps them equal. To try what users get:
+
+```sh
+python3 -m venv /tmp/mezzo && /tmp/mezzo/bin/pip install . && /tmp/mezzo/bin/grafite-mezzoforte
+```
+
 ## Checks before closing a block
 
 ```sh
@@ -164,7 +175,7 @@ node tools/check_corpus.mjs --write
 python3 tools/compare_verovio.py web/samples/small-waltz.mezzo DIR --chrome PATH
 ```
 
-1. `npm test`: 160 Node tests and 4 Python tests. If an intended change moves
+1. `npm test`: 160 Node tests and 7 Python tests. If an intended change moves
    things, regenerate `tests/golden` and look at the difference. Samples that
    should not change must keep the same reference scene.
 2. The browser check drives the real editor in Chrome. Look at the pictures too. It

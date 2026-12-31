@@ -1,0 +1,33 @@
+[build-system]
+requires = ["setuptools>=77"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "grafite-mezzoforte"
+description = "GRAFITE Mezzoforte: music notation in the browser"
+readme = "README.md"
+requires-python = ">=3.9"
+license = "LGPL-3.0-or-later AND OFL-1.1"
+license-files = ["LICENSE", "web/fonts/OFL-*.txt"]
+dependencies = []
+dynamic = ["version"]
+
+[project.urls]
+Repository = "https://github.com/grafite-audio/grafite-mezzoforte"
+
+[project.scripts]
+grafite-mezzoforte = "grafite_mezzoforte.server:main"
+
+# The pages stay in web/ and enter the package as they are.
+[tool.setuptools]
+packages = ["grafite_mezzoforte", "grafite_mezzoforte.web"]
+
+[tool.setuptools.package-dir]
+grafite_mezzoforte = "python/grafite_mezzoforte"
+"grafite_mezzoforte.web" = "web"
+
+[tool.setuptools.package-data]
+"grafite_mezzoforte.web" = ["**/*"]
+
+[tool.setuptools.dynamic]
+version = {attr = "grafite_mezzoforte.__version__"}

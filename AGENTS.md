@@ -7,7 +7,7 @@ of the code and what the GRAFITE tools share.
 - Work on `develop`. Never push, move `main`, rewrite history or publish a release without the
   owner's approval.
 - English for code, interface and documents. Few files, short functions, comments only for reasons.
-- No libraries and no build step in `web/`. Only the Python standard library in `run.py`.
+- No libraries and no build step in `web/`. Only the Python standard library in `python/`.
 - `web/model`, `web/layout` and `web/exchange` never touch the browser.
 - Run `npm test` and `git diff --check`; before closing a block, also the browser check and the
   corpus check. Report what was not run.

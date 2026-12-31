@@ -49,15 +49,30 @@ the GRAFITE audio engine. See the [present state](docs/STATUS.md).
 
 ## Quick start
 
-You need Python 3.9 or later and a recent browser. Chrome is the one we test with.
+You need Python 3.9 or later, Git and a recent browser, on macOS, Linux or Windows. Chrome is the
+browser we test with. There is nothing to compile and nothing else to download.
+
+With [pipx](https://pipx.pypa.io), which gives each program a place of its own:
 
 ```sh
-git clone https://github.com/grafite-audio/grafite-mezzoforte.git
-cd grafite-mezzoforte
-python3 run.py
+pipx install git+https://github.com/grafite-audio/grafite-mezzoforte
+grafite-mezzoforte
 ```
 
-This opens the editor on <http://127.0.0.1:8770/>. Choose a template or an example, press **N**
+Or with pip, in a virtual environment:
+
+```sh
+python3 -m venv mezzoforte
+mezzoforte/bin/pip install git+https://github.com/grafite-audio/grafite-mezzoforte
+mezzoforte/bin/grafite-mezzoforte
+```
+
+If the command is not found after pipx, run `pipx ensurepath` and open a new terminal.
+On Windows, write `py` for `python3` and `mezzoforte\Scripts` for `mezzoforte/bin`. To update, use
+`pipx upgrade grafite-mezzoforte`, or the same pip command with `--upgrade`. From a copy of the
+repository, `python3 run.py` starts Mezzoforte without installing it.
+
+The editor opens on <http://127.0.0.1:8770/>, and only this computer can reach it. Choose a template or an example, press **N**
 and type the notes with **A** to **G**. **?** opens the help. Ctrl-C in the terminal stops the
 program; `--port` changes the port and `--no-open` leaves the browser closed.
 

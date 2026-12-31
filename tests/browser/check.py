@@ -18,8 +18,8 @@ from pathlib import Path
 import pdfplumber
 from playwright.sync_api import sync_playwright
 
-sys.path.insert(0, str(Path(__file__).resolve().parents[2]))
-import run  # noqa: E402
+sys.path.insert(0, str(Path(__file__).resolve().parents[2] / "python"))
+from grafite_mezzoforte import server as mezzoforte  # noqa: E402
 
 MM = 25.4 / 72   # millimetres per PDF point
 CTRL = "ControlOrMeta"
@@ -1156,7 +1156,7 @@ def main():
     parser.add_argument("--chrome")
     parser.add_argument("--shots", type=Path)
     options = parser.parse_args()
-    server = ThreadingHTTPServer(("127.0.0.1", 0), run.Handler)
+    server = ThreadingHTTPServer(("127.0.0.1", 0), mezzoforte.Handler)
     threading.Thread(target=server.serve_forever, daemon=True).start()
     url = f"http://127.0.0.1:{server.server_port}/"
 

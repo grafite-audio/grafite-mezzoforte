@@ -246,11 +246,13 @@ In this order, one block at a time:
 
 - [x] Name, logo and documents in the form that the GRAFITE tools share; a README with pictures;
       a user guide of its own
-- [ ] An easy way to install on macOS, Linux and Windows, without compiled packages
+- [x] An easy way to install on macOS, Linux and Windows, without compiled packages: pip or pipx,
+      from GitHub
 - [ ] The user guide with pictures, checked step by step in the editor
-- [ ] The first public release, with notes on what changed
+- [ ] The first public release, with notes on what changed; perhaps on PyPI, for a shorter command
 
-The form of the package is still to be chosen. Other platforms, such as tablets, or a
+Compiled packages are left out for now. A web version is an open question: see
+[STATUS](STATUS.md). Other platforms, such as tablets, or a
 program without a browser can be weighed then.
 
 ## Risks

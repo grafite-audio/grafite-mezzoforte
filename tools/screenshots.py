@@ -17,8 +17,8 @@ from PIL import Image
 from playwright.sync_api import sync_playwright
 
 ROOT = Path(__file__).resolve().parent.parent
-sys.path.insert(0, str(ROOT))
-import run  # noqa: E402
+sys.path.insert(0, str(ROOT / "python"))
+from grafite_mezzoforte import server as mezzoforte  # noqa: E402
 
 IMAGES = ROOT / "docs/images"
 # A piano piece as a MIDI file: right and left hand in a track each.
@@ -57,7 +57,7 @@ def main():
     options = parser.parse_args()
     IMAGES.mkdir(parents=True, exist_ok=True)
     midi = subprocess.run(["node", "--input-type=module", "-e", MIDI, str(ROOT)], check=True, capture_output=True).stdout
-    server = ThreadingHTTPServer(("127.0.0.1", 0), run.Handler)
+    server = ThreadingHTTPServer(("127.0.0.1", 0), mezzoforte.Handler)
     threading.Thread(target=server.serve_forever, daemon=True).start()
     launch = {"executable_path": options.chrome} if options.chrome else {"channel": "chrome"}
     with sync_playwright() as playwright:
