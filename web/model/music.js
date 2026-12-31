@@ -23,9 +23,20 @@ export function keyAlter(key, step) {
 
 export const timeLength = ([beats, unit]) => fraction(beats, unit);
 
+// Documents never change, so what follows from one is worked out once. The
+// editor asks for these facts many times for each key.
+function remembered(make) {
+  const known = new WeakMap();
+  return document => {
+    let result = known.get(document);
+    if (result === undefined) known.set(document, result = make(document));
+    return result;
+  };
+}
+
 // One entry per measure, with the time and key that hold there. `number` is
 // what a reader counts: a pickup measure is 0.
-export function measureContexts(document) {
+export const measureContexts = remembered(document => {
   let time = null, key = 0;
   const pickup = document.measures[0]?.length !== undefined;
   return document.measures.map((measure, index) => {
@@ -35,14 +46,14 @@ export function measureContexts(document) {
     return {measure, id: measure.id, index, number: index + (pickup ? 0 : 1), time, key, previousKey,
       length: measure.length ?? timeLength(time)};
   });
-}
+});
 
-export const staffList = document => document.parts.flatMap(part => part.staves.map(staff => ({...staff, part})));
+export const staffList = remembered(document => document.parts.flatMap(part => part.staves.map(staff => ({...staff, part}))));
 
 // The clefs of a score. `at` gives the clef that holds at a moment, `changes`
 // the ones that begin inside a measure or at its start. A change to the clef
 // that already holds is not one. A null measure means the end of the piece.
-export function clefFinder(document) {
+export const clefFinder = remembered(document => {
   const order = new Map(document.measures.map(({id}, i) => [id, i]));
   const staves = new Map(staffList(document).map(({id, clef}) => [id, {clef, changes: []}]));
   const sorted = [...document.clefs ?? []].map(change => ({...change, index: order.get(change.measure)}))
@@ -61,13 +72,13 @@ export function clefFinder(document) {
         .map(({onset, clef}) => ({onset, clef}));
     },
   };
-}
+});
 
 // A function that finds a voice by measure, staff and number.
-export function voiceFinder(document) {
+export const voiceFinder = remembered(document => {
   const voices = new Map(document.voices.map(voice => [`${voice.measure} ${voice.staff} ${voice.voice}`, voice]));
   return (measure, staff, number = 1) => voices.get(`${measure} ${staff} ${number}`) ?? null;
-}
+});
 
 // Gives each event its start and length. A whole-measure rest lasts `length`.
 export function timeline(events, length) {

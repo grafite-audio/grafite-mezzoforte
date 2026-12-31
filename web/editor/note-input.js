@@ -32,6 +32,7 @@ export class NoteInput {
   unit = null;
   slurFrom = null;     // the note where a slur being written starts
   #hover = null;
+  #last = null;        // the note before the insertion point, see `targets`
 
   constructor(app) { this.app = app; }
 
@@ -136,8 +137,12 @@ export class NoteInput {
   get targets() {
     const {app} = this;
     if (!this.active) return app.selection;
-    const before = eventBefore(app.document, this.place);
-    return before?.sounds ? [before.id] : [];
+    // Every button of the side panel asks, at every key.
+    if (this.#last?.document !== app.document || this.#last.place !== this.place) {
+      const before = eventBefore(app.document, this.place);
+      this.#last = {document: app.document, place: this.place, ids: before?.sounds ? [before.id] : []};
+    }
+    return this.#last.ids;
   }
   pitch(steps) { this.#change("Change pitch", ids => movePitch(this.app.document, ids, steps), "pitch"); }
   semitone(amount) { this.#change("Change accidental", ids => changeAlter(this.app.document, ids, amount), "pitch"); }
