@@ -205,7 +205,7 @@ Known limits:
 - An instrument keeps the number of staves it started with.
 - Transposing instruments show the notes as they are written.
 
-Block 4, MIDI, done with a simulated keyboard. Quantisation is left to GRAFITE. Mezzoforte reads music that already fits a
+Block 4, MIDI, done, and tried with an M-Audio Axiom 49. Quantisation is left to GRAFITE. Mezzoforte reads music that already fits a
 grid, from a file or, with the same code, from a stream of GRAFITE.
 
 - [x] MIDI files from **Open…**, with a choice of tracks, staves and hands
@@ -217,7 +217,6 @@ Known limits:
 - Two voices for each staff at most. A third line joins the closest one.
 - Drums stand on a staff at their usual places, with ordinary heads.
 - Free performances are not transcribed.
-- A real keyboard has not been tried yet.
 
 Later:
 

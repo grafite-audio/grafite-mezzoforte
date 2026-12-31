@@ -6,7 +6,7 @@
 // triplets of 16ths (8) are both exact.
 import {createDocument} from "../model/document.js";
 import {fraction} from "../model/fraction.js";
-import {restDurations, spell} from "../model/music.js";
+import {restDurations, spellChord} from "../model/music.js";
 import {readMidiFile} from "./midi-file.js";
 
 const WHOLE = 192, QUARTER = 48, EIGHTH = 24;
@@ -331,7 +331,7 @@ export function writeMidi({file, tracks: known}, options) {
           }
           if (!chord) Object.assign(event, {rest: true}, v && {hidden: true});
           else {
-            event.notes = chord.pitches.toReversed().map(pitch => ({id: id("n"), ...isDrums ? drumPlace(pitch) : spell(pitch, measure.key, measure.minor)}));
+            event.notes = (isDrums ? chord.pitches.toReversed().map(drumPlace) : spellChord(chord.pitches, measure.key, measure.minor)).map(name => ({id: id("n"), ...name}));
             const before = tied.get(chord);
             before?.forEach((note, i) => document.spans.push({id: id("x"), type: "tie", from: note.id, to: event.notes[i].id}));
             tied.set(chord, event.notes);

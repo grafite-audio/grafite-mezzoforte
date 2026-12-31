@@ -1,7 +1,7 @@
 # Handover
 
 Where development stopped, and what someone needs to start again without the
-conversations that led here. State of 31 December 2026, version 0.14.0. Update this
+conversations that led here. State of 31 December 2026, version 0.14.1. Update this
 file at the end of every block of work.
 
 ## Where things stand
@@ -13,7 +13,7 @@ scores, pages that are better filled, hairpins tied to time, grace notes, orname
 joined rests. Phase 5 began with the owner's remarks on the window: palettes, tabs, modes,
 help, templates, then views, full
 screen, instruments that change at any time, then MIDI files and keyboards. Nothing is half finished: the tests pass and the documents match the
-code. The owner still has to try MIDI with his keyboard, an M-Audio Axiom 49 of the first
+code. The owner tried MIDI files and his keyboard, an M-Audio Axiom 49 of the first
 generation, and is collecting remarks. What is left is in the
 [implementation plan](IMPLEMENTATION-PLAN.md).
 
@@ -104,7 +104,7 @@ node tools/check_corpus.mjs --write
 python3 tools/compare_verovio.py web/samples/small-waltz.mezzo DIR --chrome PATH
 ```
 
-1. `npm test`: 150 Node tests and 4 Python tests. If an intended change moves
+1. `npm test`: 153 Node tests and 4 Python tests. If an intended change moves
    things, regenerate `tests/golden` and look at the difference. Samples that
    should not change must keep the same reference scene.
 2. The browser check drives the real editor in Chrome. Look at the pictures too. It

@@ -146,8 +146,8 @@ the grid, and the window says how many were far from it.
 **Keyboard.** Connect it, then press the button with the keys, beside **Write**. Chrome asks
 for permission the first time. In Write, choose the duration on screen or with the digits
 and play: the key gives the note, keys held together make a chord, the sustain pedal writes a
-rest. How long you hold a key does not matter. Release each key before the next one, or they
-become a chord. The names of black keys follow the key signature; **Q** changes
+rest. How long you hold a key does not matter. While a key is held, the others you press
+join its chord: release it before the next note of a melody. The names of black keys follow the key signature; **Q** changes
 them. Channel 10, the one of drum pads, is ignored.
 
 ## Test

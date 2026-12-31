@@ -1,6 +1,6 @@
 {
   "name": "grafite-mezzoforte",
-  "version": "0.14.0",
+  "version": "0.14.1",
   "description": "Mezzoforte: the GRAFITE music notation editor for the browser",
   "private": true,
   "type": "module",

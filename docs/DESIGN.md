@@ -461,7 +461,8 @@ A stream from GRAFITE, already quantised, can enter at step 3.
 
 **A MIDI keyboard** only gives pitches. `midi-keyboard.js` turns its messages into chords and
 rests, and `note-input.js` writes them like any other note. While a chord grows it is
-written again in the same place, so it stays whole over a barline and undoes in one step.
+written again from the document before it, so measures and ties are those of a chord written
+at once, and it undoes in one step.
 
 **Parts** are separate documents. They keep titles, tempo marks and everything of
 their staves, and lose free texts, brackets and forced breaks.

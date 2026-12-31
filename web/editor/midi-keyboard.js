@@ -17,7 +17,7 @@ export class MidiKeyboard {
   async connect() {
     this.#access = await navigator.requestMIDIAccess({sysex: false});
     // Keyboards may come and go later.
-    this.#access.onstatechange = event => { if (event.port.type === "input") { this.#listen(); this.changed(); } };
+    this.#access.onstatechange = event => { if (event.port.type === "input") { this.release(); this.#listen(); this.changed(); } };
     this.#listen();
   }
   disconnect() {

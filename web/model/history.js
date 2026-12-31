@@ -37,14 +37,18 @@ export class History {
 
   // An invalid transaction throws and changes nothing. Consecutive commits
   // with the same mergeKey, such as arrow-key nudges, become one undo step.
-  commit(label, operations, {mergeKey = null} = {}) {
+  // `from` is the document before the last step: the operations start there and
+  // take the place of that step.
+  commit(label, operations, {mergeKey = null, from = null} = {}) {
     if (!operations.length) return;
-    const before = this.document;
+    if (from && this.#undo.at(-1)?.before !== from) throw new Error("only the last step can be written again");
+    const before = from ?? this.document;
     const after = applyOperations(before, operations);
     const errors = validateDocument(after);
     if (errors.length) throw new DocumentError(errors);
     const last = this.#undo.at(-1);
-    if (mergeKey !== null && last?.mergeKey === mergeKey && last.after === before && before !== this.#saved)
+    if (from) Object.assign(last, {label, mergeKey, after});
+    else if (mergeKey !== null && last?.mergeKey === mergeKey && last.after === before && before !== this.#saved)
       last.after = after;
     else {
       this.#undo.push({label, mergeKey, before, after});

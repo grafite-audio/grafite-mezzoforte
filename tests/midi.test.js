@@ -1,10 +1,15 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 import {validateDocument} from "../web/model/document.js";
-import {measureContexts, noteAtPosition, spell, staffList, timeline, voiceFinder} from "../web/model/music.js";
+import {measureContexts, noteAtPosition, spell, spellChord, staffList, timeline, voiceFinder} from "../web/model/music.js";
 import {readMidiFile} from "../web/exchange/midi-file.js";
 import {openMidi, writeMidi} from "../web/exchange/midi-read.js";
 import {layoutDocument} from "../web/layout/layout.js";
+import {createDocument} from "../web/model/document.js";
+import {History} from "../web/model/history.js";
+import {enterEvent} from "../web/editor/notes.js";
+import {applyOperations} from "../web/model/operations.js";
+import {NoteInput} from "../web/editor/note-input.js";
 import {parseDocument} from "../web/model/document.js";
 import {pianoScore, randomSource, read, score} from "./helpers.js";
 
@@ -156,4 +161,61 @@ test("damaged files are refused", () => {
     if (random(2)) damaged[14 + random(Math.max(1, damaged.length - 14))] = random(256);
     try { sound(open(damaged).document); } catch (error) { assert.match(error.message, /MIDI|time|notes|one track/, error.stack); }
   }
+});
+
+test("notes of a chord stand on lines of their own", () => {
+  const names = (pitches, key) => spellChord(pitches, key).map(({step, alter, octave}) => step + ["b", "", "#"][alter + 1] + octave).join(" ");
+  assert.equal(names([61, 60]), "C4 Db4");
+  assert.equal(names([60, 64, 67, 70]), "C4 E4 G4 Bb4");
+  assert.equal(names([63, 64], -3), "Eb4 Fb4");
+  assert.equal(names([65, 66, 67], 2), "E#4 F#4 G4");
+  for (let low = 40; low < 60; low++) for (const other of [1, 2, 3, 4]) assert.deepEqual(spellChord([low + other, low]).map(pitchOf), [low, low + other]);
+});
+
+// The part of the window that note entry talks to.
+function writer(document) {
+  const history = new History(document);
+  const app = {get document() { return history.document; }, selection: [], view: {scene: {pages: []}, reveal() {}}, refresh() {}, focusOn() {}, fail(text) { throw new Error(text); },
+    attempt: command => command(), commit(...change) { history.commit(...change); return true; }};
+  const input = new NoteInput(app);
+  history.subscribe(() => input.settle());
+  input.start();
+  return {history, input, app};
+}
+
+test("a chord played one key at a time is the chord written at once", () => {
+  const random = randomSource(21);
+  for (let round = 0; round < 200; round++) {
+    const {history, input} = writer(createDocument());
+    for (let step = 0; step < 14; step++) {
+      const tuplet = random(4) ? null : [3, 2], keys = [...new Set(Array.from({length: 1 + random(5)}, () => 50 + random(24)))];
+      input.setBase([1, [1, 2, 4, 8][random(4)]]);
+      if (!random(3)) input.toggleDot();
+      if (Boolean(tuplet) !== Boolean(input.tuplet)) input.setTuplet(tuplet);
+      const before = history.document;
+      let whole;
+      try { whole = enterEvent(before, input.place, input.duration, spellChord(keys, 0), {tuplet: input.tuplet, base: input.unit ?? input.base}); }
+      catch (error) { assert.match(error.message, /cannot be split|does not fit|tuplet/); continue; }
+      keys.forEach((_, i) => input.enterKeys(keys.slice(0, i + 1), i > 0));
+      assert.deepEqual(input.place, whole.next);
+      assert.deepEqual(history.document, applyOperations(before, whole.operations));
+      // One step to undo.
+      const after = history.document, {place} = input;
+      history.undo();
+      assert.equal(history.document, before);
+      history.redo();
+      assert.equal(history.document, after);
+      input.place = place;
+    }
+    assert.deepEqual(validateDocument(history.document), []);
+  }
+});
+
+test("a chord ends when the insertion point moves", () => {
+  const {history, input} = writer(createDocument());
+  input.enterKeys([60], false);
+  input.enterKeys([60, 64], true);
+  input.enterRest();
+  input.enterKeys([60, 64, 67], true);
+  assert.deepEqual(line(history.document), ["c4+e4/1:4 r/1:4 g4/1:4 r/1:4", "r/1:1", "r/1:1", "r/1:1"].slice(0, line(history.document).length));
 });

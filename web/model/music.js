@@ -168,3 +168,22 @@ export function spell(pitch, key = 0, minor = false) {
   const step = "FCGDAEB"[(((fifths + 1) % 7) + 7) % 7], alter = Math.floor((fifths + 1) / 7);
   return {step, alter, octave: Math.round((pitch - alter - [0, 2, 4, 5, 7, 9, 11][STEPS.indexOf(step)]) / 12) - 1};
 }
+// The names of a chord, from the lowest note: two notes on the same line, such as
+// C and C sharp, become C and D flat.
+export function spellChord(pitches, key = 0, minor = false) {
+  const names = [...pitches].sort((a, b) => a - b).map(pitch => {
+    const usual = spell(pitch, key, minor), others = [1, -1].map(side => fromDiatonic(diatonic(usual) + side)).map(near => ({...near, alter: pitch - keyNumber(near)}));
+    return [usual, ...others.filter(({alter}) => Math.abs(alter) <= 1)];
+  });
+  const choose = (i, below) => {
+    if (i === names.length) return [];
+    for (const name of names[i]) {
+      const above = diatonic(name) > below && choose(i + 1, diatonic(name));
+      if (above) return [name, ...above];
+    }
+    return null;
+  };
+  // A cluster may have no such names.
+  return choose(0, -Infinity) ?? names.map(([usual]) => usual);
+}
+const keyNumber = ({step, octave}) => 12 * (octave + 1) + [0, 2, 4, 5, 7, 9, 11][STEPS.indexOf(step)];

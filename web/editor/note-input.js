@@ -1,7 +1,7 @@
 // Note entry: the insertion point, the chosen duration and what keys and
 // clicks do with them.
 import {compare} from "../model/fraction.js";
-import {clefFinder, diatonic, measureContexts, noteAtPosition, spell, staffList} from "../model/music.js";
+import {clefFinder, measureContexts, noteAtPosition, spellChord, staffList} from "../model/music.js";
 import {planEvent} from "../layout/music/cells.js";
 import {lineY} from "../layout/music/shapes.js";
 import {glyph, line, place as placeItem} from "../layout/scene.js";
@@ -116,21 +116,21 @@ export class NoteInput {
   }
   setTuplet(tuplet) { this.tuplet = tuplet; this.unit = null; this.app.refresh(); }
   enterRest() { this.#enter(null); }
-  // From a MIDI keyboard. A chord that grows is written again in the same place,
-  // so that it stays whole where a barline divides it.
-  enterKeys(keys, again) {
+  // From a MIDI keyboard. A chord that grows is written again from the document
+  // before it, so that measures and ties are those of a chord written at once.
+  enterKeys(pitches, again) {
     const {app} = this;
-    if (!again || !this.#keys || this.#keys.document !== app.document) this.#keys = {place: this.place, number: (this.#keys?.number ?? 0) + 1, first: keys.at(-1)};
-    const {place, number, first} = this.#keys, all = keys.slice(keys.indexOf(first));
-    const {key} = measureContexts(app.document).find(({id}) => id === place.measure) ?? measureContexts(app.document).at(-1);
+    const goesOn = again && this.#keys?.document === app.document && this.#keys.next === String(Object.values(this.place));
+    if (!goesOn) this.#keys = {before: app.document, place: this.place, unit: this.unit, first: pitches.length - 1};
+    const {before, place, unit, first} = this.#keys, contexts = measureContexts(before);
+    const {key = 0} = contexts.find(({id}) => id === place.measure) ?? contexts.at(-1) ?? {};
     app.attempt(() => {
-      const {operations, next} = enterEvent(app.document, place, this.duration, all.map(pitch => spell(pitch, key)).sort((a, b) => diatonic(a) - diatonic(b) || a.alter - b.alter),
-        {tuplet: this.tuplet, base: this.unit ?? this.base});
+      const {operations, next} = enterEvent(before, place, this.duration, spellChord(pitches.slice(first), key), {tuplet: this.tuplet, base: unit ?? this.base});
       const previous = this.place;
       this.place = next;
-      if (!app.commit("Write note", operations, {mergeKey: `keys ${number}`})) this.place = previous;
+      if (!app.commit("Write note", operations, goesOn ? {from: before} : {})) this.place = previous;
       else if (this.tuplet) this.unit ??= this.base;
-      this.#keys.document = app.document;
+      Object.assign(this.#keys, {document: app.document, next: String(Object.values(this.place))});
       app.refresh();
       this.reveal();
     });

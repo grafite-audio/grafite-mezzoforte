@@ -1122,8 +1122,27 @@ def check_midi(page, url, shot):
     assert len(score["spans"]) == 2, "both notes of the chord are tied over the barline"
     page.keyboard.press("Control+z")
     assert names(saved())[0] == ["C4+E4+G4/1:4", "F#4/1:4", "/1:4", "/1:4"], "a chord is one step to undo"
-    page.keyboard.press("ArrowLeft")
-    page.keyboard.press("ArrowLeft")
+    # A key held while others are played, where the score ends: still one chord.
+    held = len(saved()["measures"])
+    page.keyboard.press("7")
+    for _ in range(4):
+        play(48)
+    ends = len(saved()["measures"])
+    page.evaluate("testKeys.send(0x90, 48, 80)")
+    for pitch in (60, 61, 64, 67):
+        play(pitch)
+    page.evaluate("testKeys.send(0x80, 48, 0)")
+    score = saved()
+    assert ends > held and len(score["measures"]) == ends + 1, (held, ends, len(score["measures"]))
+    assert names(score)[-1] == ["C3+C4+Db4+E4+G4/1:1"], names(score)
+    for _ in range(5):
+        page.keyboard.press("Control+z")
+    page.keyboard.press("6")
+    assert len(saved()["measures"]) == held
+    for _ in range(9):
+        page.keyboard.press("ArrowLeft")
+    page.keyboard.press("ArrowRight")
+    page.keyboard.press("ArrowRight")
     page.keyboard.press("q")
     assert names(saved())[0][1] == "Gb4/1:4", "the other name of the key"
     page.click("#keyboard")
