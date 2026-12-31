@@ -6,17 +6,14 @@ file at the end of every block of work.
 
 ## Where things stand
 
-Phases 0 to 4 are done. Phase 4 has three blocks, each on a branch that starts from
-the one before. Block 1, `phase-4-editing`: clipboard, transposition, notes moved between voices and staves,
-ends of slurs and hairpins. Block 2, `phase-4-form`:
-repeats, endings, clef changes, warnings at the end of a system, music that flows
-into new measures, breaks over the whole piece. Block 3, `phase-4-exchange`: MusicXML,
-PDF, SVG, parts, saving over the opened file. A review of version 0.9.0 with 654 real
-scores followed on `phase-4-review`: quick note entry in long scores, pages that are
-better filled, hairpins tied to time, grace notes, ornaments, joined rests. Then, on
-`phase-5-window`, the owner's remarks on the window: palettes, tabs, modes, help, templates. Nothing is half finished: the tests
-pass and the documents match the code. Next come the ways to see the pages and MIDI, blocks 2 and 3 of phase 5
-of the [implementation plan](IMPLEMENTATION-PLAN.md). The owner is still collecting remarks.
+Phases 0 to 4 are done, and so is block 1 of phase 5. Phase 4 brought the clipboard,
+transposition, repeats, clef changes, breaks over the whole piece, MusicXML, PDF and
+parts. A review of version 0.9.0 with 654 real scores followed: quick note entry in long
+scores, pages that are better filled, hairpins tied to time, grace notes, ornaments,
+joined rests. Phase 5 began with the owner's remarks on the window: palettes, tabs, modes,
+help, templates. Nothing is half finished: the tests pass and the documents match the
+code. Next come the ways to see the pages and MIDI, blocks 2 and 3 of phase 5 of the
+[implementation plan](IMPLEMENTATION-PLAN.md). The owner is still collecting remarks.
 
 Read in this order: this file, the [design](DESIGN.md), the plan, then the
 [file format](FILE-FORMAT.md) when the document changes.
@@ -26,8 +23,9 @@ Read in this order: this file, the [design](DESIGN.md), the plan, then the
 - The editor is a web page. A desktop version with wxWidgets was dropped.
 - The interface and all documentation are in English. Conversation is in Italian.
 - The reference copy is the git repository `grafite-mezzoforte`, published on
-  GitHub under `grafite-audio`. Each block of work has its own branch, with one
-  commit for each step; the owner pushes and merges.
+  GitHub under `grafite-audio`. Work goes on `develop`, with one commit for each
+  step. `main` takes it at the end of a block, when all the checks pass. Other branches are
+  only for large changes that rethink the design. The owner pushes.
 - The GRAFITE folder on the owner's Mac is a reference for look and conventions,
   read-only.
 - MuseScore is the reference for MusicXML.
