@@ -161,6 +161,18 @@ dialog form { display: flex; flex-direction: column; gap: 10px; }
 #start-templates button { display: flex; flex-direction: column; align-items: center; gap: 7px; padding: 7px 4px; font-size: 11px; white-space: normal; }
 #start-templates svg { width: 100%; height: auto; background: #fff; pointer-events: none; }
 #start-templates button[aria-pressed=true] { box-shadow: 0 0 0 1px var(--amber); }
+#midi-dialog { width: min(620px, 94vw); }
+#midi-dialog .fields { grid-template-columns: 2fr 1.6fr 1fr 1.1fr; align-items: end; }
+#midi-dialog .check { padding-bottom: 7px; }
+#midi-dialog table { display: block; max-height: 46vh; overflow-y: auto; border-collapse: collapse; font-size: 12px; }
+#midi-dialog :is(thead, tbody) { display: table; width: 100%; table-layout: fixed; }
+#midi-dialog th { text-align: left; color: var(--muted); font-weight: 500; }
+#midi-dialog :is(th, td) { padding: 2px 4px; }
+#midi-dialog :is(th, td):nth-child(1) { width: 34px; }
+#midi-dialog :is(th, td):nth-child(3) { width: 58px; text-align: right; }
+#midi-dialog :is(th, td):nth-child(4) { width: 210px; }
+#midi-dialog td :is(input[type=text], select) { width: 100%; padding: 4px 6px; }
+#midi-dialog tr.off td:nth-child(n+2) { opacity: .45; }
 #help { position: fixed; z-index: 4; inset: 70px 300px auto auto; margin: 0; width: 380px; height: min(560px, 80vh); min-width: 280px; min-height: 200px; padding: 0; resize: both; overflow: hidden; flex-direction: column; box-shadow: 0 8px 30px #000a; }
 #help[open] { display: flex; }
 #help header { display: flex; justify-content: space-between; align-items: center; padding: 8px 8px 8px 14px; cursor: move; border-bottom: 1px solid var(--edge); touch-action: none; }

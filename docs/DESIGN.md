@@ -18,8 +18,8 @@ draws it. The page on screen is always a result, never the source.
 
 ## Scope
 
-The first useful version writes and prints scores by hand. MIDI comes last, but
-the document model already allows for it.
+The first useful version writes and prints scores by hand. MIDI came last: files,
+and notes from a keyboard one step at a time.
 
 Out of scope for now: quantisation, audio playback, collaboration, phones,
 early or graphic notation, tablature.
@@ -445,6 +445,23 @@ with rests, repairs rounded durations and names tuplets that are not marked. Wha
 the document cannot hold is left out and listed for the user. Line breaks are kept
 only from Mezzoforte files, because other programs write all of theirs. Offsets
 set by hand, layers and free texts do not go through MusicXML.
+
+**MIDI files** hold keys pressed and released, not notation. `midi-file.js` reads the bytes, and
+`midi-read.js` makes a score in these steps:
+
+1. Measures from the time signatures. One that comes early makes an irregular measure.
+2. The grid. Each quarter counts in two or in three, whichever is closer to its notes. This is
+   not quantisation: there is no search for the beat, and the user hears how many notes were far.
+3. Hands and voices. At each moment the notes are cut in two, from the top. The search keeps
+   the 32 best ways so far and weighs reach, leaps, crossings, and notes cut short.
+4. Chords. A short silence before the next note comes from the touch, so it is closed.
+5. Values that show the beat, with ties, and names that suit the key.
+
+A stream from GRAFITE, already quantised, can enter at step 3.
+
+**A MIDI keyboard** only gives pitches. `midi-keyboard.js` turns its messages into chords and
+rests, and `note-input.js` writes them like any other note. While a chord grows it is
+written again in the same place, so it stays whole over a barline and undoes in one step.
 
 **Parts** are separate documents. They keep titles, tempo marks and everything of
 their staves, and lose free texts, brackets and forced breaks.

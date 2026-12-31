@@ -14,6 +14,8 @@ import {addGrace, deleteEvents, durationName, eventIds, locate} from "./editor/n
 import {moveNotes} from "./editor/move.js";
 import {clearMeasure} from "./editor/measures.js";
 import {createHelp, createMenus} from "./editor/menus.js";
+import {MidiKeyboard} from "./editor/midi-keyboard.js";
+import {createMidiWindow} from "./editor/midi-window.js";
 import {createPalettes} from "./editor/palettes.js";
 import {createPerform} from "./editor/perform.js";
 import {createProperties} from "./editor/properties.js";
@@ -310,8 +312,9 @@ const fail = text => { message = text; showStatus(); };
 // is saved as a new file.
 async function openFile(file, handle = null) {
   try {
-    const {document: score, name: opened, missing} = await readFile(file);
+    const {document: score, name: opened, missing, midi} = await readFile(file);
     if (!mayDiscard()) return;
+    if (midi) { midiWindow({midi, name: opened}); return; }
     open(score, missing === null ? {fileName: opened, file: handle && {handle, modified: file.lastModified}}
       : {fileName: opened, saved: false, notice: missing.length ? `Imported without ${missing.join("; ")}.` : "Imported."});
   } catch (error) { fail(`Cannot open "${file.name}": ${error.message}`); }
@@ -494,6 +497,7 @@ function noteKey(event, key) {
   else if (key === "ArrowDown") input.pitch(event.shiftKey ? -7 : -1);
   else if (key === "+" || key === "=") input.semitone(1);
   else if (key === "-") input.semitone(-1);
+  else if (key === "q") input.respell();
   else return false;
   return true;
 }
@@ -512,6 +516,7 @@ const commands = {
   select() { app.setTool("select"); $("pages").focus({preventScroll: true}); },
   new: () => start(),
   help: () => help(),
+  keyboard: () => keyboard.connected ? stopKeyboard() : startKeyboard(),
   "toggle-palette": () => app.show("palette", !app.shown.palette),
   "toggle-properties": () => app.show("properties", !app.shown.properties),
   "zoom-in": () => zoomStep(1),
@@ -692,6 +697,36 @@ addEventListener("drop", event => {
 addEventListener("pagehide", saveRecovery);
 addEventListener("beforeunload", event => { if (history.modified && !canRecover) event.preventDefault(); });
 
+// ---- MIDI keyboard ----
+
+const isTyping = () => Boolean(document.querySelector("dialog:modal, .sign-editor, .text-editor")) || pointer.active || !$("perform").hidden;
+const keyboard = new MidiKeyboard({
+  press(keys, again) {
+    if (isTyping()) return;
+    if (!app.input.active) { app.say("Choose Write, then play the notes."); return; }
+    app.input.enterKeys(keys, again);
+  },
+  rest() { if (app.input.active && !isTyping()) app.input.enterRest(); },
+  changed: () => showKeyboard(),
+});
+function showKeyboard() {
+  const {connected, names} = keyboard;
+  $("keyboard").setAttribute("aria-pressed", String(connected && names.length > 0));
+  $("keyboard").title = !connected ? "Write with a MIDI keyboard" : names.length ? `Writing with ${names.join(", ")}. Click to stop` : "Waiting for a MIDI keyboard. Click to stop";
+  app.say(!connected ? "" : names.length ? `${names.join(", ")} is ready: choose Write and a duration, then play.` : "No MIDI keyboard yet. Connect it and it will be found.");
+}
+async function startKeyboard() {
+  if (!MidiKeyboard.available) { fail("This browser cannot use MIDI keyboards. Chrome can."); return; }
+  try { await keyboard.connect(); } catch { fail("The browser did not allow the use of MIDI keyboards. The setting is beside the address."); return; }
+  showKeyboard();
+  remember();
+}
+function stopKeyboard() {
+  keyboard.disconnect();
+  showKeyboard();
+  remember();
+}
+
 const pageInView = () => {
   const area = $("pages").getBoundingClientRect();
   return app.view.nearestPage(area.left + area.width / 2, area.top + area.height / 2);
@@ -713,17 +748,20 @@ $("pages").addEventListener("wheel", event => {
 
 // What this browser remembers of the panels and of the pages.
 function remember() {
-  try { localStorage.setItem("mezzoforte.panels", JSON.stringify({...app.shown, arrangement: app.view.arrangement})); } catch { /* not essential */ }
+  try { localStorage.setItem("mezzoforte.panels", JSON.stringify({...app.shown, arrangement: app.view.arrangement, keyboard: keyboard.connected})); } catch { /* not essential */ }
 }
 const start = createStart($("start-dialog"), {create: score => { if (mayDiscard()) open(score, {saved: true}); }, open: () => commands.open(), sample: openSample});
+const midiWindow = createMidiWindow($("midi-dialog"), ({document: score, name: opened, notice}) => open(score, {fileName: opened, saved: false, notice}));
 const help = createHelp($("help"));
 createMenus();
 open(createScore({template: "blank"}));
 try {
-  const {palette = true, properties: right = true, arrangement = "column"} = JSON.parse(localStorage.getItem("mezzoforte.panels")) ?? {};
+  const {palette = true, properties: right = true, arrangement = "column", keyboard: wanted = false} = JSON.parse(localStorage.getItem("mezzoforte.panels")) ?? {};
   app.show("palette", palette);
   app.show("properties", right);
   if (["row", "pairs"].includes(arrangement)) arrange(arrangement);
+  // Only where the browser does not have to ask again.
+  if (wanted) navigator.permissions.query({name: "midi"}).then(({state}) => { if (state === "granted") startKeyboard(); }).catch(() => {});
 } catch { /* the panels stay open */ }
 preparePrinting(() => app.view.scene);
 loadFonts().catch(() => {});

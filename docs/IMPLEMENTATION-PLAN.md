@@ -10,7 +10,7 @@ prototype; from phase 2 the editor writes real music.
 | 2 One voice | Write and print a melody | Done in Chrome |
 | 3 More voices and signs | Complete piano page | Done in Chrome |
 | 4 Refinement and exchange | MusicXML, direct PDF, better breaks | Done in Chrome |
-| 5 Window, views, MIDI | An editor that is comfortable to use, and reads MIDI | Blocks 1 to 3 done |
+| 5 Window, views, MIDI | An editor that is comfortable to use, and reads MIDI | Blocks 1 to 4 done; playing and recording wait for GRAFITE |
 | 6 For everybody | A manual and a package to install | |
 
 ## Phase 0: foundations
@@ -205,11 +205,19 @@ Known limits:
 - An instrument keeps the number of staves it started with.
 - Transposing instruments show the notes as they are written.
 
-Block 4, MIDI. Quantisation is left to GRAFITE. Mezzoforte reads music that already fits a
+Block 4, MIDI, done with a simulated keyboard. Quantisation is left to GRAFITE. Mezzoforte reads music that already fits a
 grid, from a file or, with the same code, from a stream of GRAFITE.
 
-- [ ] MIDI files from **Open…**, with a choice of tracks, staves and hands
-- [ ] Notes from a MIDI keyboard, one step at a time, without quantisation
+- [x] MIDI files from **Open…**, with a choice of tracks, staves and hands
+- [x] Notes from a MIDI keyboard, one step at a time, without quantisation
+
+Known limits:
+
+- Loudness, pedal, tempo changes inside a measure, lyrics and chord symbols of a MIDI file are not read.
+- Two voices for each staff at most. A third line joins the closest one.
+- Drums stand on a staff at their usual places, with ordinary heads.
+- Free performances are not transcribed.
+- A real keyboard has not been tried yet.
 
 Later:
 

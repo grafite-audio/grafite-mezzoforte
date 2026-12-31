@@ -27,7 +27,7 @@
         <button type="button" data-command="print">Print…<kbd>Ctrl/Cmd P</kbd></button>
       </div>
     </div>
-    <input id="file" type="file" accept=".mezzo,.json,.musicxml,.xml,.mxl" hidden>
+    <input id="file" type="file" accept=".mezzo,.json,.musicxml,.xml,.mxl,.mid,.midi" hidden>
     <div class="group">
       <button type="button" class="symbol" id="undo" data-command="undo" aria-label="Undo"><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M6.5 3 3 6.5 6.5 10M3.5 6.5H9a3.5 3.5 0 0 1 0 7H6"/></svg></button>
       <button type="button" class="symbol" id="redo" data-command="redo" aria-label="Redo"><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M9.5 3 13 6.5 9.5 10M12.5 6.5H7a3.5 3.5 0 0 0 0 7h3"/></svg></button>
@@ -36,6 +36,7 @@
       <button type="button" id="select" data-command="select" aria-pressed="true" title="Select and change (Esc)"><svg viewBox="0 0 16 16" aria-hidden="true"><path class="solid" d="M4 2v11l3-2.8 1.8 3.8 1.9-.9L8.9 9.4H13z"/></svg>Select</button>
       <button type="button" id="notes" data-command="notes" aria-pressed="false" title="Write notes (N)"><svg viewBox="0 0 16 16" aria-hidden="true"><path d="m3 13 .7-3L11 2.7l2.3 2.3L6 12.3z"/></svg>Write</button>
     </div>
+    <button type="button" class="symbol" id="keyboard" data-command="keyboard" aria-pressed="false" aria-label="MIDI keyboard" title="Write with a MIDI keyboard"><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M1.5 3.5h13v9h-13zM5.8 12.5V8.5M10.2 12.5V8.5"/><path class="solid" d="M4.6 3.5h2.4v5H4.6zM9 3.5h2.4v5H9z"/></svg></button>
     <div class="group joined" role="group" aria-label="Playing and recording">
       <button type="button" class="symbol" disabled aria-label="Back to the start" title="Not available yet"><svg viewBox="0 0 16 16" aria-hidden="true"><path class="solid" d="M4 3h1.5v10H4zM13 3v10L6 8z"/></svg></button>
       <button type="button" class="symbol" disabled aria-label="Play" title="Playing is not available yet"><svg viewBox="0 0 16 16" aria-hidden="true"><path class="solid" d="M4.5 2.5v11L13 8z"/></svg></button>
@@ -117,6 +118,26 @@
       </div>
     </form>
   </dialog>
+  <dialog id="midi-dialog" aria-labelledby="midi-heading">
+    <form method="dialog">
+      <h2 id="midi-heading">Open a MIDI file</h2>
+      <div class="fields">
+        <label class="field"><span>Title</span><input id="midi-title" type="text" maxlength="200" autofocus></label>
+        <label class="field"><span>Key signature</span><select id="midi-key"></select></label>
+        <label class="field"><span>Shortest note</span><select id="midi-grid"></select></label>
+        <label class="field check"><span>Look for triplets</span><input id="midi-triplets" type="checkbox"></label>
+      </div>
+      <table>
+        <thead><tr><th>Use</th><th>Name</th><th>Notes</th><th>Staves</th></tr></thead>
+        <tbody id="midi-tracks"></tbody>
+      </table>
+      <p id="midi-fit" class="hint" aria-live="polite"></p>
+      <div class="actions">
+        <button type="button" id="midi-cancel">Cancel</button>
+        <button type="submit" id="midi-open" value="open" class="primary">Open</button>
+      </div>
+    </form>
+  </dialog>
   <dialog id="help" aria-labelledby="help-title">
     <header>
       <h2 id="help-title">Help</h2>
@@ -148,6 +169,7 @@
           <div><dt>.</dt><dd>Dotted</dd></div>
           <div><dt>↑, ↓</dt><dd>Move the last note; with Shift, an octave</dd></div>
           <div><dt>+, −</dt><dd>Raise or lower it by a semitone</dd></div>
+          <div><dt>Q</dt><dd>Same sound, other name: C♯ or D♭</dd></div>
           <div><dt>Shift + A–G, Shift + click</dt><dd>Add a note to the chord</dd></div>
           <div><dt>T</dt><dd>Tie the last note to a new one</dd></div>
           <div><dt>U</dt><dd>Write triplets, or stop</dd></div>
@@ -157,6 +179,7 @@
           <div><dt>Backspace</dt><dd>Take back the last note</dd></div>
           <div><dt>S</dt><dd>Start a slur at the last note; again, end it</dd></div>
           <div><dt>Click</dt><dd>Write a note at that height</dd></div>
+          <div><dt>MIDI keyboard</dt><dd>Turn it on with the button beside Write. Choose the duration on screen or with the digits, then play: keys held together make a chord, the sustain pedal writes a rest</dd></div>
           <div><dt>Ctrl/Cmd + V</dt><dd>Paste at the insertion point</dd></div>
           <div><dt>Outside writing</dt><dd>The same keys change selected notes; drag a note to change its pitch. Click a head of a chord to select that note alone</dd></div>
         </dl>
@@ -213,7 +236,7 @@
           <div><dt>Ctrl/Cmd + wheel</dt><dd>Zoom at the pointer</dd></div>
           <div><dt>Ctrl/Cmd + A, Z, Shift + Z</dt><dd>Select all, undo, redo</dd></div>
           <div><dt>Ctrl/Cmd + O, S, P</dt><dd>Open, save, print; Shift + S saves to another file</dd></div>
-          <div><dt>Open, or drop a file</dt><dd>Mezzoforte scores and MusicXML (.musicxml, .xml, .mxl)</dd></div>
+          <div><dt>Open, or drop a file</dt><dd>Mezzoforte scores, MusicXML (.musicxml, .xml, .mxl) and MIDI (.mid)</dd></div>
         </dl>
       </section>
       <p id="help-none" class="hint" hidden>Nothing found.</p>

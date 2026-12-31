@@ -2,6 +2,7 @@
 import {parseDocument, serializeDocument} from "../model/document.js";
 import {readMusicXml} from "../exchange/musicxml-read.js";
 import {writeMusicXml} from "../exchange/musicxml-write.js";
+import {openMidi} from "../exchange/midi-read.js";
 import {readMxl} from "../exchange/mxl.js";
 import {decodeText} from "../exchange/xml.js";
 import {layoutDocument} from "../layout/layout.js";
@@ -29,9 +30,10 @@ function download(blob, name) {
 // ---- Opening and saving ----
 
 const EXCHANGE = /\.(musicxml|xml|mxl)$/i;
+const MIDI = /\.(midi?|kar|smf)$/i;
 const OWN = {description: "Mezzoforte score", accept: {"application/json": [".mezzo"]}};
 const ALL = {description: "Scores", accept: {"application/json": [".mezzo", ".json"], "application/vnd.recordare.musicxml+xml": [".musicxml", ".xml"],
-  "application/vnd.recordare.musicxml": [".mxl"]}};
+  "application/vnd.recordare.musicxml": [".mxl"], "audio/midi": [".mid", ".midi"]}};
 // Chrome lets a page write to a file that the user chose. Other browsers
 // download a copy instead.
 export const canWriteFiles = () => typeof showSaveFilePicker === "function";
@@ -46,8 +48,10 @@ export async function pickFile() {
 }
 
 // Reads a score. `missing` names what a MusicXML file had and we cannot hold.
+// A MIDI file gives `midi` instead: the user has to choose how to read it.
 export async function readFile(file) {
-  const name = file.name.replace(/\.(mezzo|json|musicxml|xml|mxl)$/i, "");
+  const name = file.name.replace(/\.(mezzo|json|musicxml|xml|mxl|midi?|kar|smf)$/i, "");
+  if (MIDI.test(file.name)) return {midi: openMidi(new Uint8Array(await file.arrayBuffer())), name};
   if (!EXCHANGE.test(file.name)) return {document: parseDocument(await file.text()), name, missing: null};
   const bytes = new Uint8Array(await file.arrayBuffer());
   return {...readMusicXml(decodeText(await readMxl(bytes) ?? bytes)), name};

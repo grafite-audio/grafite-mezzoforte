@@ -429,6 +429,17 @@ export function setAlter(document, ids, alter) {
     .map(({path}) => ({op: "set", path: [...path, "alter"], value: alter}));
 }
 
+// The same key of the keyboard with its other name: C sharp and D flat, B and C flat.
+const KEYS = [0, 2, 4, 5, 7, 9, 11];
+const keyOf = number => 12 * Math.floor(number / 7) + KEYS[((number % 7) + 7) % 7];
+export function respell(document, ids) {
+  return checkChords(document, notesOf(document, withTied(document, ids)).flatMap(({note, path}) => {
+    const number = diatonic(note), sound = keyOf(number) + note.alter;
+    const other = [number + 1, number - 1].find(near => Math.abs(sound - keyOf(near)) <= 1);
+    return other === undefined ? [] : [{op: "set", path, value: {...note, ...fromDiatonic(other), alter: sound - keyOf(other)}}];
+  }));
+}
+
 // The octave that brings a letter nearest to the previous note of the voice. At
 // the start it is near the middle of the staff, or lower for a second voice.
 export function nearestPitch(document, place, step) {

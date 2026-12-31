@@ -39,6 +39,14 @@ test("typing letters writes a melody and adds measures", () => {
   assert.equal(history.document.measures.length, 0);
 });
 
+test("a note takes its other name and keeps its sound", () => {
+  const document = score("c#5/4 d5/4 b4/4 e5+g#5/4"), history = new History(document);
+  history.commit("Name", notes.respell(document, ["e1", "e2", "e3", "e4"]));
+  assert.equal(show(history.document), "Db5/1:4 D5/1:4 Cb5/1:4 Fb5+Ab5/1:4");
+  history.commit("Name", notes.respell(history.document, ["e1", "e3", "e4"]));
+  assert.equal(show(history.document), show(document));
+});
+
 test("the octave follows the previous note", () => {
   assert.equal(show(type(createDocument(), "bcag").history.document), "B4/1:4 C5/1:4 A4/1:4 G4/1:4");
   assert.deepEqual(notes.nearestPitch(createDocument(), START, "B"), {step: "B", octave: 4});

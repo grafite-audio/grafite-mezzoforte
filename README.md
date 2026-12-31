@@ -9,7 +9,8 @@ articulations, ornaments,
 fingering, lyrics, chord symbols and tempo marks, with titles, free text and
 layers. It copies, transposes and moves notes, and has
 repeats, clef changes and breaks chosen over the whole piece. It exchanges scores with other
-programs through MusicXML and writes PDF, SVG and PNG. MIDI comes next.
+programs through MusicXML reads MIDI files, takes notes from a
+MIDI keyboard, and writes PDF, SVG and PNG.
 
 ## Run
 
@@ -49,7 +50,7 @@ The buttons to play and record are only a place kept free: they do nothing yet.
    **6** a half. **.** adds a dot.
 3. Type the notes with **A** to **G**, and rests with **0**. Or click on the staff.
 4. **↑** and **↓** move the last note, with Shift by an octave. **+** and **−**
-   raise or lower it by a semitone.
+   raise or lower it by a semitone. **Q** gives it its other name, such as D♭ for C♯.
 5. **Shift** with a letter, or with a click, adds a note to the last chord.
 6. **T** ties the last note to a new one of the chosen duration. A note too long
    for its measure continues in the next one by itself.
@@ -131,7 +132,23 @@ start.
 - **Open…** also reads MusicXML: `.musicxml`, `.xml` and `.mxl`. The status line says
   what had to be left out, such as pedal signs. MuseScore is the reference for the
   exchange.
+- **Open…** reads MIDI files too: see below.
 - **Print…** uses the print dialog of the browser.
+
+## MIDI
+
+**Files.** Open or drop a `.mid` file. A window asks how to read it: the tracks to use, their
+names and staves, the key signature, the shortest note, and whether to look for triplets.
+A piano can be divided between two hands, or take its left hand from the next track.
+Mezzoforte does not guess the rhythm of a free performance: the notes go to the nearest point of
+the grid, and the window says how many were far from it.
+
+**Keyboard.** Connect it, then press the button with the keys, beside **Write**. Chrome asks
+for permission the first time. In Write, choose the duration on screen or with the digits
+and play: the key gives the note, keys held together make a chord, the sustain pedal writes a
+rest. How long you hold a key does not matter. Release each key before the next one, or they
+become a chord. The names of black keys follow the key signature; **Q** changes
+them. Channel 10, the one of drum pads, is ignored.
 
 ## Test
 
@@ -175,7 +192,7 @@ To check another browser by hand, open the example **Print check**, choose
 | `web/layout/` | From document to scene; no browser access |
 | `web/layout/music/` | Voices, beams, stems, spacing, systems, signs |
 | `web/render/` | From scene to SVG, PNG and PDF |
-| `web/exchange/` | MusicXML, read and written; no browser access |
+| `web/exchange/` | MusicXML, read and written; MIDI files, read; no browser access |
 | `web/editor/` | Commands, templates, palettes and tabs, files |
 | `web/main.js` | Editor state and keyboard |
 | `web/data/`, `web/fonts/` | Generated font data and font files |

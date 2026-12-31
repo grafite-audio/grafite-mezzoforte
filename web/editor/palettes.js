@@ -43,7 +43,8 @@ function noteSections(app) {
     section("Accidental", buttons("three signs", [
       {content: "♭", label: "Flat", run: () => input.alter(-1), pressed: alterIs(-1), enabled: hasNotes},
       {content: "♮", label: "Natural", run: () => input.alter(0), pressed: alterIs(0), enabled: hasNotes},
-      {content: "♯", label: "Sharp", run: () => input.alter(1), pressed: alterIs(1), enabled: hasNotes}])),
+      {content: "♯", label: "Sharp", run: () => input.alter(1), pressed: alterIs(1), enabled: hasNotes}]),
+      buttons("two", [{content: "C♯ ↔ D♭", label: "Same sound, other name (Q)", run: () => input.respell(), enabled: hasNotes}])),
     section("Voice", buttons("two", [1, 2].map(voice => ({content: `Voice ${voice}`, label: `Write in voice ${voice} (V changes voice)`,
       run: () => input.setVoice(voice), pressed: () => input.active && input.place.voice === voice, enabled: () => input.active})))),
     section("Tuplet", buttons("three", TUPLETS.map(([tuplet, name]) => ({content: String(tuplet[0]),

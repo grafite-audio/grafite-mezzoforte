@@ -1,20 +1,21 @@
 # Handover
 
 Where development stopped, and what someone needs to start again without the
-conversations that led here. State of 31 December 2026, version 0.13.0. Update this
+conversations that led here. State of 31 December 2026, version 0.14.0. Update this
 file at the end of every block of work.
 
 ## Where things stand
 
-Phases 0 to 4 are done, and so are blocks 1 to 3 of phase 5. Phase 4 brought the clipboard,
+Phases 0 to 4 are done, and so are blocks 1 to 4 of phase 5. Phase 4 brought the clipboard,
 transposition, repeats, clef changes, breaks over the whole piece, MusicXML, PDF and
 parts. A review of version 0.9.0 with 654 real scores followed: quick note entry in long
 scores, pages that are better filled, hairpins tied to time, grace notes, ornaments,
 joined rests. Phase 5 began with the owner's remarks on the window: palettes, tabs, modes,
 help, templates, then views, full
-screen and instruments that change at any time. Nothing is half finished: the tests pass and the documents match the
-code. Next comes MIDI, block 4 of phase 5 of the
-[implementation plan](IMPLEMENTATION-PLAN.md). The owner is still collecting remarks.
+screen, instruments that change at any time, then MIDI files and keyboards. Nothing is half finished: the tests pass and the documents match the
+code. The owner still has to try MIDI with his keyboard, an M-Audio Axiom 49 of the first
+generation, and is collecting remarks. What is left is in the
+[implementation plan](IMPLEMENTATION-PLAN.md).
 
 Read in this order: this file, the [design](DESIGN.md), the plan, then the
 [file format](FILE-FORMAT.md) when the document changes.
@@ -25,12 +26,12 @@ Read in this order: this file, the [design](DESIGN.md), the plan, then the
 - The interface and all documentation are in English. Conversation is in Italian.
 - The reference copy is the git repository `grafite-mezzoforte`, published on
   GitHub under `grafite-audio`. Work goes on `develop`, with one commit for each
-  step. `main` takes it at the end of a block, when all the checks pass. Other branches are
-  only for large changes that rethink the design. The owner pushes.
+  step. `main` moves only after the owner has tried the work and approved it, before he
+  uploads. Other branches are only for large changes that rethink the design. The owner pushes.
 - The GRAFITE folder on the owner's Mac is a reference for look and conventions,
   read-only.
 - MuseScore is the reference for MusicXML.
-- Real scores for tests stay on the owner's Mac, in `local/musicxml`, which git ignores.
+- Real scores for tests stay on the owner's Mac, in `local/musicxml` and `local/midi`, which git ignores.
   Nothing in `local/` may reach the repository.
 - Extracted parts are not linked to the score.
 - The licence is the LGPL 2.1, the same as GRAFITE.
@@ -81,6 +82,8 @@ Read in this order: this file, the [design](DESIGN.md), the plan, then the
 | Grace notes | `interpretGraces` in `interpret.js`, `planGraces` in `cells.js`; `addGrace` in `web/editor/notes.js` |
 | Page breaks | `paginate` in `web/layout/layout.js` |
 | MusicXML | `web/exchange/`; reading and writing are separate files |
+| MIDI files | `midi-file.js` and `midi-read.js` in `web/exchange/`; the window in `web/editor/midi-window.js` |
+| MIDI keyboards | `web/editor/midi-keyboard.js`, `enterKeys` in `note-input.js`, the button in `web/main.js` |
 | PDF | `web/render/pdf.js` |
 | Files, exports | `web/editor/files.js`; parts in `web/editor/parts.js` |
 | What can be written, on the left | `web/editor/palettes.js` |
@@ -101,7 +104,7 @@ node tools/check_corpus.mjs --write
 python3 tools/compare_verovio.py web/samples/small-waltz.mezzo DIR --chrome PATH
 ```
 
-1. `npm test`: 142 Node tests and 4 Python tests. If an intended change moves
+1. `npm test`: 150 Node tests and 4 Python tests. If an intended change moves
    things, regenerate `tests/golden` and look at the difference. Samples that
    should not change must keep the same reference scene.
 2. The browser check drives the real editor in Chrome. Look at the pictures too. It

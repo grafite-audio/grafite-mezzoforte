@@ -1,7 +1,7 @@
 // Note entry: the insertion point, the chosen duration and what keys and
 // clicks do with them.
 import {compare} from "../model/fraction.js";
-import {clefFinder, measureContexts, noteAtPosition, staffList} from "../model/music.js";
+import {clefFinder, diatonic, measureContexts, noteAtPosition, spell, staffList} from "../model/music.js";
 import {planEvent} from "../layout/music/cells.js";
 import {lineY} from "../layout/music/shapes.js";
 import {glyph, line, place as placeItem} from "../layout/scene.js";
@@ -9,7 +9,7 @@ import {musicIsOpen} from "./commands.js";
 import {positionAt, slotAt} from "./geometry.js";
 import {toggleSlur} from "./signs.js";
 import {addMeasures} from "./measures.js";
-import {addToChord, changeAlter, deleteEvents, enterEvent, eventBefore, eventIds, locate, movePitch, nearestPitch,
+import {addToChord, changeAlter, deleteEvents, enterEvent, eventBefore, eventIds, locate, movePitch, nearestPitch, respell,
   onsetsOf, pitchAbove, placesOf, setAlter, setDuration, stepPlace, toggleTies} from "./notes.js";
 
 // Digits as in other notation programs: 5 is a quarter, each step doubles.
@@ -32,6 +32,7 @@ export class NoteInput {
   unit = null;
   slurFrom = null;     // the note where a slur being written starts
   #hover = null;
+  #keys = null;        // the chord that a MIDI keyboard is writing
   #last = null;        // the note before the insertion point, see `targets`
 
   constructor(app) { this.app = app; }
@@ -115,6 +116,25 @@ export class NoteInput {
   }
   setTuplet(tuplet) { this.tuplet = tuplet; this.unit = null; this.app.refresh(); }
   enterRest() { this.#enter(null); }
+  // From a MIDI keyboard. A chord that grows is written again in the same place,
+  // so that it stays whole where a barline divides it.
+  enterKeys(keys, again) {
+    const {app} = this;
+    if (!again || !this.#keys || this.#keys.document !== app.document) this.#keys = {place: this.place, number: (this.#keys?.number ?? 0) + 1, first: keys.at(-1)};
+    const {place, number, first} = this.#keys, all = keys.slice(keys.indexOf(first));
+    const {key} = measureContexts(app.document).find(({id}) => id === place.measure) ?? measureContexts(app.document).at(-1);
+    app.attempt(() => {
+      const {operations, next} = enterEvent(app.document, place, this.duration, all.map(pitch => spell(pitch, key)).sort((a, b) => diatonic(a) - diatonic(b) || a.alter - b.alter),
+        {tuplet: this.tuplet, base: this.unit ?? this.base});
+      const previous = this.place;
+      this.place = next;
+      if (!app.commit("Write note", operations, {mergeKey: `keys ${number}`})) this.place = previous;
+      else if (this.tuplet) this.unit ??= this.base;
+      this.#keys.document = app.document;
+      app.refresh();
+      this.reveal();
+    });
+  }
 
   move(amount) {
     this.place = stepPlace(this.app.document, this.place, amount);
@@ -147,6 +167,7 @@ export class NoteInput {
   pitch(steps) { this.#change("Change pitch", ids => movePitch(this.app.document, ids, steps), "pitch"); }
   semitone(amount) { this.#change("Change accidental", ids => changeAlter(this.app.document, ids, amount), "pitch"); }
   alter(value) { this.#change("Change accidental", ids => setAlter(this.app.document, ids, value)); }
+  respell() { this.#change("Change name", ids => respell(this.app.document, ids)); }
   #change(label, make, merge = null) {
     const ids = this.targets;
     if (ids.length) this.app.attempt(() => this.app.commit(label, make(ids), {mergeKey: merge && `${merge} ${ids.join()}`}));
@@ -278,6 +299,7 @@ export class NoteInput {
     else if (key === "ArrowDown") this.pitch(event.shiftKey ? -7 : -1);
     else if (key === "+" || key === "=") this.semitone(1);
     else if (key === "-") this.semitone(-1);
+    else if (key === "q") this.respell();
     else if (key === "Backspace" || key === "Delete") this.erase();
     else if (key === "n") this.app.setTool("select");
     else return false;

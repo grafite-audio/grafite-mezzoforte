@@ -158,3 +158,13 @@ export function impliedAlter(items, onset, key, step, octave) {
         if (note.step === step && note.octave === octave) ({alter} = note);
   return alter;
 }
+
+// Writes a key of the keyboard, 60 for middle C, with the name that suits a
+// key signature. Names stand on the circle of fifths, F at -1 and C at 0; the
+// twelve around the key are used, a little higher in minor for its raised steps.
+export function spell(pitch, key = 0, minor = false) {
+  const lowest = key - (minor ? 2 : 3);
+  const fifths = lowest + ((((pitch * 7 - lowest) % 12) + 12) % 12);
+  const step = "FCGDAEB"[(((fifths + 1) % 7) + 7) % 7], alter = Math.floor((fifths + 1) / 7);
+  return {step, alter, octave: Math.round((pitch - alter - [0, 2, 4, 5, 7, 9, 11][STEPS.indexOf(step)]) / 12) - 1};
+}

@@ -1020,6 +1020,118 @@ def check_files(browser, url, folder):
     context.close()
 
 
+def midi_file():
+    """Two hands of a piano in two tracks, as other programs write them."""
+    def track(channel, notes):
+        data, now = b"", 0
+        for time, status, pitch in sorted(event for start, end, pitch in notes for event in ((start, 0x90, pitch), (end, 0x80, pitch))):
+            wait, now = time - now, time
+            data += bytes([wait >> 7 | 128, wait & 127, status | channel, pitch, 80 if status == 0x90 else 0])
+        data += bytes([0, 0xFF, 0x2F, 0])
+        return b"MTrk" + struct.pack(">I", len(data)) + data
+    right = [(i * 240, i * 240 + 230, pitch) for i, pitch in enumerate((67, 71, 74, 71, 72, 69, 66, 69))]
+    left = [(0, 950, 43), (0, 950, 50), (960, 1910, 50)]
+    return b"MThd" + struct.pack(">IHHH", 6, 1, 2, 480) + track(0, right) + track(1, left)
+
+
+KEYBOARD = """
+  const input = {name: "Test keys", type: "input", state: "connected", onmidimessage: null};
+  const access = {inputs: new Map(), onstatechange: null};
+  navigator.requestMIDIAccess = async () => access;
+  window.testKeys = {
+    plug() { access.inputs.set("1", input); access.onstatechange?.({port: input}); },
+    send(...data) { input.onmidimessage?.({data: Uint8Array.from(data)}); },
+  };
+"""
+
+
+def check_midi(page, url, shot):
+    """MIDI files and notes from a MIDI keyboard, here a simulated one."""
+    problems = []
+    page.on("pageerror", lambda e: problems.append(str(e)))
+    page.on("dialog", lambda d: d.accept())
+    page.add_init_script(KEYBOARD)
+    page.goto(url)
+    wait_for(page, "document.querySelectorAll('.page').length === 1")
+    page.click("#start-cancel")
+
+    def saved():
+        page.wait_for_timeout(250)
+        with page.expect_download() as info:
+            page.keyboard.press("Control+s")
+        return json.loads(Path(info.value.path()).read_text())
+
+    def names(score, staff="s1"):
+        return [["+".join(n["step"] + {-1: "b", 0: "", 1: "#"}[n["alter"]] + str(n["octave"]) for n in e.get("notes", [])) + "/" + ":".join(map(str, e["dur"]))
+                 for e in v["events"]] for v in score["voices"] if v["staff"] == staff]
+
+    def load():
+        page.set_input_files("#file", {"name": "two hands.mid", "mimeType": "audio/midi", "buffer": midi_file()})
+        wait_for(page, "document.querySelector('#midi-dialog').open")
+
+    load()
+    assert page.input_value("#midi-title") == "two hands"
+    assert page.locator("#midi-tracks tr").count() == 2
+    assert page.locator("#midi-tracks select").nth(1).input_value() == "lower"
+    assert "All the notes" in page.inner_text("#midi-fit"), page.inner_text("#midi-fit")
+    page.locator("#midi-tracks [type=checkbox]").nth(1).uncheck()
+    page.locator("#midi-tracks [type=checkbox]").nth(0).uncheck()
+    assert page.is_disabled("#midi-open"), "without tracks there is nothing to open"
+    page.locator("#midi-tracks [type=checkbox]").nth(0).check()
+    page.locator("#midi-tracks [type=checkbox]").nth(1).check()
+    page.locator("#midi-tracks select").nth(1).select_option("lower")
+    page.select_option("#midi-key", "1")
+    page.fill("#midi-title", "Two hands")
+    shot("midi-window")
+    page.click("#midi-open")
+    wait_for(page, "document.querySelector('.page')?.textContent.includes('Two hands')")
+    shot("midi-opened")
+    score = saved()
+    assert [len(part["staves"]) for part in score["parts"]] == [2] and score["measures"][0]["key"] == 1
+    assert names(score) == [["G4/1:8", "B4/1:8", "D5/1:8", "B4/1:8", "C5/1:8", "A4/1:8", "F#4/1:8", "A4/1:8"]], names(score)
+    assert names(score, "s2") == [["G2+D3/1:2", "D3/1:2"]], names(score, "s2")
+    load()
+    page.click("#midi-cancel")
+    page.wait_for_timeout(100)
+    assert "Two hands" in page.inner_text(".page")
+
+    # The keyboard comes after the button was pressed.
+    new_score(page)
+    page.click("#keyboard")
+    wait_for(page, "document.querySelector('#notice').textContent.includes('No MIDI keyboard yet')")
+    page.evaluate("testKeys.plug()")
+    assert "Test keys is ready" in page.inner_text("#notice"), page.inner_text("#notice")
+    assert page.get_attribute("#keyboard", "aria-pressed") == "true"
+
+    def play(*pitches):
+        for pitch in pitches:
+            page.evaluate("p => testKeys.send(0x90, p, 80)", pitch)
+        for pitch in pitches:
+            page.evaluate("p => testKeys.send(0x80, p, 0)", pitch)
+    play(60)
+    assert "Choose Write" in page.inner_text("#notice")
+    page.keyboard.press("n")
+    play(60, 67, 64)
+    play(66)
+    page.evaluate("testKeys.send(0xB0, 64, 127); testKeys.send(0xB0, 64, 0); testKeys.send(0x99, 36, 90); testKeys.send(0x89, 36, 0)")
+    page.keyboard.press("6")
+    play(62, 70)
+    shot("midi-keyboard")
+    score = saved()
+    assert names(score)[:2] == [["C4+E4+G4/1:4", "F#4/1:4", "/1:4", "D4+Bb4/1:4"], ["D4+Bb4/1:4", "/1:4", "/1:2"]], names(score)
+    assert len(score["spans"]) == 2, "both notes of the chord are tied over the barline"
+    page.keyboard.press("Control+z")
+    assert names(saved())[0] == ["C4+E4+G4/1:4", "F#4/1:4", "/1:4", "/1:4"], "a chord is one step to undo"
+    page.keyboard.press("ArrowLeft")
+    page.keyboard.press("ArrowLeft")
+    page.keyboard.press("q")
+    assert names(saved())[0][1] == "Gb4/1:4", "the other name of the key"
+    page.click("#keyboard")
+    play(60)
+    assert names(saved())[0][3] == "/1:4", "the keyboard is off"
+    assert not problems, problems
+
+
 def main():
     parser = argparse.ArgumentParser()
     parser.add_argument("--chrome")
@@ -1294,6 +1406,9 @@ def main():
         page.close()
         page = context.new_page()
         check_form(page, url, shot)
+        page.close()
+        page = context.new_page()
+        check_midi(page, url, shot)
         page.close()
         check_files(browser, url, options.shots)
         browser.close()
