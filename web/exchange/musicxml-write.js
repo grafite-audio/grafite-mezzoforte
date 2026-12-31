@@ -2,7 +2,7 @@
 // with: voices 1 to 4 belong to the first staff of a part and 5 to 8 to the
 // second, titles are in <work>, and no page positions are given for texts.
 import {compare, notated, subtract} from "../model/fraction.js";
-import {clefFinder, staffList, timeline, voiceFinder} from "../model/music.js";
+import {clefFinder, soundsOf, staffList, timeline, voiceFinder} from "../model/music.js";
 import {interpret, stubPointsRight} from "../layout/music/interpret.js";
 import {readChord} from "./chords.js";
 import {el, writeXml} from "./xml.js";
@@ -12,24 +12,36 @@ const TYPES = {"2/1": "breve", "1/1": "whole", "1/2": "half", "1/4": "quarter", 
 const typeName = ([n, d]) => TYPES[`${n}/${d}`] ?? `${d}${d % 10 === 2 ? "nd" : "th"}`;
 const ACCIDENTALS = {accidentalFlat: "flat", accidentalNatural: "natural", accidentalSharp: "sharp", accidentalDoubleSharp: "double-sharp", accidentalDoubleFlat: "flat-flat"};
 const ARTICULATIONS = {staccato: "staccato", tenuto: "tenuto", accent: "accent", marcato: "strong-accent"};
+const ORNAMENTS = {trill: "trill-mark", "short-trill": "inverted-mordent", mordent: "mordent", turn: "turn", "inverted-turn": "inverted-turn"};
 const CLEFS = {G2: ["G", 2], F4: ["F", 4], C3: ["C", 3], C4: ["C", 4], percussion: ["percussion", null]};
 const DYNAMICS = new Set(["p", "pp", "ppp", "pppp", "ppppp", "pppppp", "f", "ff", "fff", "ffff", "fffff", "ffffff", "mp", "mf", "sf", "sfp", "sfpp", "fp",
   "rf", "rfz", "sfz", "sffz", "fz", "n", "pf", "sfzp"]);
 
 const gcd = (a, b) => b ? gcd(b, a % b) : a;
-const isBefore = (a, b) => a.measure - b.measure || compare(a.onset, b.onset);
+// `rank` orders grace notes around their note.
+const isBefore = (a, b) => a.measure - b.measure || compare(a.onset, b.onset) || (a.rank ?? 0) - (b.rank ?? 0);
 
-// Numbers that tell slurs or hairpins apart while they overlap.
+// The order in the file: in a measure, one staff and voice after the other.
+const inFile = (a, b) => a.measure - b.measure || a.row - b.row || (a.voice ?? 0) - (b.voice ?? 0) || isBefore(a, b);
+
+// Numbers that tell slurs or hairpins apart while they overlap, both in the
+// file and in time.
 function numbered(spans) {
-  const free = [], result = new Map();
-  for (const {id, from, to} of spans.toSorted((a, b) => isBefore(a.from, b.from))) {
-    let number = free.findIndex(end => isBefore(end, from) < 0);
-    if (number < 0) number = free.length;
-    free[number] = to;
+  const ends = [], result = new Map();
+  const later = (order, a, b) => a && order(a, b) > 0 ? a : b;
+  for (const {id, from, to} of spans.toSorted((a, b) => inFile(a.from, b.from))) {
+    let number = ends.findIndex(last => inFile(last.file, from) < 0 && isBefore(last.time, from) < 0);
+    if (number < 0) number = ends.length;
+    ends[number] = {file: later(inFile, ends[number]?.file, to), time: later(isBefore, ends[number]?.time, to)};
     result.set(id, number + 1);
   }
   return result;
 }
+
+const writtenAs = dur => {
+  const {base, dots} = notated(dur);
+  return [el("type", {}, typeName(base)), ...Array.from({length: dots}, () => el("dot"))];
+};
 
 // The beams of one note, a level for each flag.
 function beamsOf(planned) {
@@ -63,9 +75,11 @@ export function writeMusicXml(document) {
   measures.forEach((measure, index) => staves.forEach((staff, row) => [1, 2, 3, 4].forEach(number => {
     const voice = find(measure.id, staff.id, number);
     for (const {event, onset, end} of timeline(voice?.events ?? [], measure.length)) {
-      const place = {measure: index, row, onset, end, id: event.id};
-      places.set(event.id, place);
-      for (const note of event.notes ?? []) places.set(note.id, place);
+      const place = {measure: index, row, voice: number, onset, end, id: event.id};
+      // Grace notes have places of their own: slurs start and end there.
+      soundsOf(event).forEach((sound, i, all) => {
+        for (const name of [sound.id, ...(sound.notes ?? []).map(note => note.id)]) places.set(name, {...place, id: sound.id, rank: i - all.indexOf(event)});
+      });
     }
   })));
 
@@ -74,11 +88,12 @@ export function writeMusicXml(document) {
     const slurs = document.spans.filter(span => span.type === "slur").map(span => ({...span, from: places.get(span.from), to: places.get(span.to)}))
       .filter(({from, to}) => rows.includes(from.row) && rows.includes(to.row) && isBefore(from, to) < 0);
     const wedges = marks.filter(mark => mark.until && rows.includes(rowOf.get(mark.staff))).map(({id, type, staff, measure, onset, until}) =>
-      ({id, type, from: {row: rowOf.get(staff), measure: indexOf.get(measure), onset}, to: {measure: indexOf.get(until.measure), onset: until.onset}}));
+      ({id, type, from: {row: rowOf.get(staff), measure: indexOf.get(measure), onset}, to: {row: rowOf.get(staff), measure: indexOf.get(until.measure), onset: until.onset}}));
     const slurNumbers = numbered(slurs), wedgeNumbers = numbered(wedges);
     const slursAt = new Map();
     for (const {id, from, to, side} of slurs) for (const [place, type] of [[to, "stop"], [from, "start"]])
       slursAt.set(place.id, [...slursAt.get(place.id) ?? [], el("slur", {type, number: slurNumbers.get(id), ...(type === "start" && side && {placement: side === "up" ? "above" : "below"})})]);
+    const slursOf = sound => slursAt.get(sound.id) ?? [];
     const words = new Map();     // verses in which a word goes on
 
     return measures.map((measure, index) => {
@@ -155,18 +170,20 @@ export function writeMusicXml(document) {
             if (!written) flush(onset, end);
             cursor = end;
             if (event.rest === "measure") { items.push(rest(duration, true)); return; }
-            const {base, dots} = notated(event.dur);
             const actual = event.ratio && (event.count ?? event.ratio[1]);
-            const timing = [el("type", {}, typeName(base)), ...Array.from({length: dots}, () => el("dot"))];
+            const timing = writtenAs(event.dur);
             const change = event.ratio && el("time-modification", {}, el("actual-notes", {}, actual), el("normal-notes", {}, actual * event.ratio[0] / event.ratio[1]));
             const notations = [];
             if (event.tuplet) {
               if (list[i + 1]?.event.tuplet !== event.tuplet) notations.push(el("tuplet", {type: "stop"}));
               if (list[i - 1]?.event.tuplet !== event.tuplet) notations.push(el("tuplet", {type: "start"}));
             }
-            notations.push(...slursAt.get(event.id) ?? [], ...(event.notes ?? []).flatMap(note => slursAt.get(note.id) ?? []));
+            notations.push(...slursOf(event));
             const signs = (event.articulations ?? []).filter(name => ARTICULATIONS[name]);
             if (signs.length) notations.push(el("articulations", {}, ...signs.map(name => el(ARTICULATIONS[name]))));
+            const ornaments = [...(event.articulations ?? []).filter(name => ORNAMENTS[name]).map(name => el(ORNAMENTS[name])),
+              ...event.trillLine ? ["start", "stop"].map(type => el("wavy-line", {type})) : [], event.tremolo && el("tremolo", {type: "single"}, event.tremolo)].filter(Boolean);
+            if (ornaments.length) notations.push(el("ornaments", {}, ...ornaments));
             if (event.articulations?.includes("fermata")) notations.push(el("fermata", {type: "upright"}));
             if (event.rest) {
               items.push(el("note", event.hidden ? {"print-object": "no"} : {}, el("rest"), el("duration", {}, ticks(duration)), label, ...timing, change, staffLabel,
@@ -174,23 +191,30 @@ export function writeMusicXml(document) {
               return;
             }
             const planned = measure.staves[row].voices[voiceNumber - 1]?.events.find(item => item.id === event.id);
-            const accidentals = new Map(planned?.notes.map(item => [item.id, item.accidental]));
             const percussion = clefs.at(measure.id, staff.id, onset) === "percussion";
-            event.notes.forEach((note, k) => {
+            // The notes of one sound: the event, or a grace note. `kind` is its first element.
+            const write = (sound, plan, {kind = null, lasts = null, timing, notations, after = []}) => sound.notes.forEach((note, k) => {
+              const accidental = plan?.notes.find(item => item.id === note.id)?.accidental;
               const own = [...tieStops.has(note.id) ? [el("tied", {type: "stop"})] : [], ...tieStarts.has(note.id) ? [el("tied", {type: "start"})] : [],
                 ...(k ? [] : notations), note.fingering && el("technical", {}, el("fingering", {}, note.fingering))].filter(Boolean);
-              items.push(el("note", {}, k > 0 && el("chord"),
+              items.push(el("note", {}, kind, k > 0 && el("chord"),
                 percussion ? el("unpitched", {}, el("display-step", {}, note.step), el("display-octave", {}, note.octave))
                   : el("pitch", {}, el("step", {}, note.step), note.alter ? el("alter", {}, note.alter) : null, el("octave", {}, note.octave)),
-                el("duration", {}, ticks(duration)), tieStops.has(note.id) && el("tie", {type: "stop"}), tieStarts.has(note.id) && el("tie", {type: "start"}),
-                label, ...timing, accidentals.get(note.id) && el("accidental", {}, ACCIDENTALS[accidentals.get(note.id)]), change, staffLabel,
-                ...(k ? [] : beamsOf(planned)), own.length > 0 && el("notations", {}, ...own),
-                ...(k ? [] : (event.lyrics ?? []).map(({verse, text, hyphen, extend}) => {
-                  const key = `${row} ${voiceNumber} ${verse}`, goesOn = words.get(key) ?? false;
-                  words.set(key, Boolean(hyphen));
-                  return el("lyric", {number: verse}, el("syllabic", {}, hyphen ? goesOn ? "middle" : "begin" : goesOn ? "end" : "single"), el("text", {}, text), extend && el("extend"));
-                }))));
+                lasts && el("duration", {}, ticks(lasts)), tieStops.has(note.id) && el("tie", {type: "stop"}), tieStarts.has(note.id) && el("tie", {type: "start"}),
+                label, ...timing, accidental && el("accidental", {}, ACCIDENTALS[accidental]), lasts && change, staffLabel,
+                ...(k ? [] : beamsOf(plan)), own.length > 0 && el("notations", {}, ...own),
+                ...(k ? [] : after)));
             });
+            const lyrics = (event.lyrics ?? []).map(({verse, text, hyphen, extend}) => {
+              const key = `${row} ${voiceNumber} ${verse}`, goesOn = words.get(key) ?? false;
+              words.set(key, Boolean(hyphen));
+              return el("lyric", {number: verse}, el("syllabic", {}, hyphen ? goesOn ? "middle" : "begin" : goesOn ? "end" : "single"), el("text", {}, text), extend && el("extend"));
+            });
+            const graces = (list, attributes) => event[list]?.forEach((small, k) => write(small, planned?.[list][k], {
+              kind: el("grace", {...attributes, ...(small.slash && {slash: "yes"})}), timing: writtenAs(small.dur), notations: slursOf(small)}));
+            graces("grace", {});
+            write(event, planned, {lasts: duration, timing, notations, after: lyrics});
+            graces("after", {"steal-time-previous": 50});
           });
           written = true;
         }

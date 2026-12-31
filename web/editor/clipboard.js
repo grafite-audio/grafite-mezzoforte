@@ -8,9 +8,9 @@
 //
 // Pasting replaces the whole stretch in every voice that was copied. Moments
 // where a voice has no item are rests.
-import {createDocument, validateDocument} from "../model/document.js";
+import {createDocument, GRACES, validateDocument} from "../model/document.js";
 import {add, compare, isFraction, subtract} from "../model/fraction.js";
-import {measureContexts, noteDurations, staffList, timeline, timeUnits} from "../model/music.js";
+import {measureContexts, namesIn, noteDurations, staffList, timeline, timeUnits} from "../model/music.js";
 import {applyOperations} from "../model/operations.js";
 import {appendMeasure, contextOf, deleteEvents, Draft, eventsAt, fill, placeAfter, splice, tracksOf, tupletNames} from "./notes.js";
 
@@ -35,7 +35,7 @@ export function copyNotes(document, ids) {
   for (const voice of document.voices) {
     const {context, start: base} = measures.get(voice.measure);
     for (const unit of timeUnits(timeline(voice.events, context.length))) {
-      if (!unit.items.some(({event}) => wanted.has(event.id) || event.notes?.some(note => wanted.has(note.id)))) continue;
+      if (!unit.items.some(({event}) => namesIn(event).some(id => wanted.has(id)))) continue;
       if (compare(unit.end, context.length) > 0) throw new Error(`measure ${context.number} is too full to copy`);
       start = start ? smaller(start, add(base, unit.onset)) : add(base, unit.onset);
       end = end ? larger(end, add(base, unit.end)) : add(base, unit.end);
@@ -58,7 +58,7 @@ export function copyNotes(document, ids) {
     track.staff -= top;
     track.items = track.items.map(({onset, event}) => ({onset: subtract(onset, start), event})).sort((a, b) => compare(a.onset, b.onset));
   }
-  const inside = new Set(list.flatMap(({items}) => items.flatMap(({event}) => [event.id, ...(event.notes ?? []).map(note => note.id)])));
+  const inside = new Set(list.flatMap(({items}) => items.flatMap(({event}) => namesIn(event))));
   const marks = (document.marks ?? []).filter(mark => mark.type !== "tempo" && whole.has(mark.staff)).flatMap(mark => {
     const onset = add(measures.get(mark.measure).start, mark.onset);
     if (compare(onset, start) < 0 || compare(onset, end) >= 0) return [];
@@ -155,17 +155,18 @@ export function pasteNotes(document, place, fragment) {
     [from, onset, measure] = [to, ZERO, draft.document.measures[context.index + 1]?.id ?? null];
   }
 
+  const rename = (item, prefix, last) => {
+    const id = draft.newId(prefix);
+    if (!heads.has(item.id)) heads.set(item.id, id);
+    if (last) tails.set(item.id, id);
+    return {...item, id};
+  };
   const renamed = (event, {notes = event.notes, last = true, ...changes} = {}) => {
-    const copy = {...event, id: draft.newId("e"), ...changes};
-    if (!heads.has(event.id)) heads.set(event.id, copy.id);
-    if (last) tails.set(event.id, copy.id);
+    const copy = {...rename(event, "e", last), ...changes};
+    for (const list of GRACES) if (copy[list])
+      copy[list] = copy[list].map(small => ({...rename(small, "e", true), notes: small.notes.map(note => rename(note, "n", true))}));
     if (notes) {
-      copy.notes = notes.map(note => {
-        const id = draft.newId("n");
-        if (!heads.has(note.id)) heads.set(note.id, id);
-        if (last) tails.set(note.id, id);
-        return {...note, id};
-      });
+      copy.notes = notes.map(note => rename(note, "n", last));
       ids.push(copy.id);
     }
     return copy;
@@ -175,9 +176,10 @@ export function pasteNotes(document, place, fragment) {
   const pieces = (event, lengths) => {
     const made = lengths.map((dur, i) => {
       const last = i === lengths.length - 1;
-      const {articulations = [], lyrics, ...plain} = event;
+      const {articulations = [], lyrics, grace, after, ...plain} = event;
       const signs = articulations.filter(name => name === "fermata" ? last : i === 0);
       return renamed(plain, {dur, last, ...(signs.length && {articulations: signs}), ...(i === 0 && lyrics && {lyrics}),
+        ...(i === 0 && grace && {grace}), ...(last && after && {after}),
         notes: i === 0 ? event.notes : event.notes.map(({fingering: _, ...note}) => note)});
     });
     made.slice(1).forEach((event, i) => event.notes.forEach((note, j) => links.push([made[i].notes[j].id, note.id])));

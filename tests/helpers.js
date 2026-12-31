@@ -105,3 +105,20 @@ export function musicalDocument() {
   document.spans = [{id: "x1", type: "slur", from: "e1", to: "e3"}];
   return document;
 }
+
+// Gives some of the notes grace notes, ornaments and tremolos.
+export function decorate(document, random, odds = 4) {
+  let count = 0;
+  const pitches = () => ["C", "E", "G"].filter((_, i) => !i || !random(3)).map(step => note(`gn${++count}`, step, 4 + random(2), random(3) - 1))
+    .sort((a, b) => a.octave - b.octave || "CEG".indexOf(a.step) - "CEG".indexOf(b.step));
+  const row = () => Array.from({length: 1 + random(3)}, () => ({id: `ge${++count}`, dur: [1, [4, 8, 16, 32][random(4)]], ...(!random(2) && {slash: true}), notes: pitches()}));
+  for (const event of document.voices.flatMap(voice => voice.events).filter(item => item.notes)) {
+    if (!random(odds)) event.grace = row();
+    if (!random(odds * 2)) event.after = row();
+    if (!random(odds)) event.articulations = [["trill"], ["short-trill"], ["mordent"], ["turn", "fermata"], ["accent", "inverted-turn"]][random(5)];
+    if (event.articulations?.[0] === "trill" && random(2)) event.trillLine = true;
+    if (!random(odds)) event.tremolo = 1 + random(4);
+    if (event.grace) document.spans.push({id: `gx${++count}`, type: "slur", from: event.grace[0].id, to: event.id});
+  }
+  return document;
+}

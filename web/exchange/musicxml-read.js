@@ -1,6 +1,6 @@
 // Reads MusicXML, partwise, into a document. What Mezzoforte cannot hold is
 // left out and named, so that the user knows what to check.
-import {ARTICULATIONS, createDocument, validateDocument} from "../model/document.js";
+import {ARTICULATIONS, createDocument, GRACES, validateDocument} from "../model/document.js";
 import {add, compare, fraction, multiply, notated, subtract} from "../model/fraction.js";
 import {noteDurations, restDurations, timeLength} from "../model/music.js";
 import {newText} from "../editor/commands.js";
@@ -12,9 +12,10 @@ const VALUES = {long: [2, 1], breve: [2, 1], whole: [1, 1], half: [1, 2], quarte
   "64th": [1, 64], "128th": [1, 128], "256th": [1, 256]};
 const CLEFS = {G2: "G2", F4: "F4", C3: "C3", C4: "C4"};
 const SIGNS = {staccato: "staccato", tenuto: "tenuto", accent: "accent", "strong-accent": "marcato"};
+const ORNAMENTS = {"trill-mark": "trill", "inverted-mordent": "short-trill", mordent: "mordent", turn: "turn", "delayed-turn": "turn", "inverted-turn": "inverted-turn"};
 const BARLINES = {"light-light": "double", "light-heavy": "final", "heavy-light": "double", "heavy-heavy": "final", heavy: "final"};
 // Notations that are read, or that change nothing on the page.
-const KNOWN = new Set(["tied", "slur", "tuplet", "articulations", "fermata", "technical", "accidental-mark", "footnote", "level"]);
+const KNOWN = new Set(["tied", "slur", "tuplet", "articulations", "ornaments", "fermata", "technical", "accidental-mark", "footnote", "level"]);
 const longer = (a, b) => compare(a, b) > 0 ? a : b;
 const dotsOf = (value, count) => Array.from({length: count}).reduce(([total, part]) => {
   const half = multiply(part, [1, 2]);
@@ -60,11 +61,12 @@ export function readMusicXml(source) {
     const staves = staffIds[partIndex];
     let divisions = 1, transposed = false;
     const voices = new Map();       // voices of each staff, in order of appearance
-    const openTies = new Map(), openSlurs = new Map(), openWedges = new Map(), openTuplets = new Map();
+    const openTies = new Map(), openSlurs = new Map(), openWedges = new Map(), openTuplets = new Map(), openTrills = new Map();
     let openEnding = null;
     part.all("measure").forEach((element, index) => {
       const measure = measures[index];
-      let cursor = ZERO, previous = null, lastStart = ZERO;
+      let cursor = ZERO, previous = null, lastStart = ZERO, lastGrace = null;
+      const graces = new Map();     // "measure staff voice" -> grace notes that wait for a note
       const time = value => fraction(Math.round(value), 1);
       const length = value => value ? multiply(time(value), fraction(1, Math.round(4 * divisions))) : ZERO;
       const staffOf = item => staves[Math.min(staves.length, Math.max(1, item.number("staff") ?? 1)) - 1];
@@ -84,6 +86,7 @@ export function readMusicXml(source) {
         } else if (item.name === "sound" && item.attributes.tempo) addTempo(cursor, {bpm: Number(item.attributes.tempo), beat: null});
         contents[index] = longer(contents[index], cursor);
       }
+      for (const key of [...graces.keys()]) placeGraces(key, tracks.get(key)?.items.at(-1));
       // An ending without its own end covers this measure too.
       if (openEnding) { measure.ending ??= openEnding.numbers; if (openEnding.last) openEnding = null; }
 
@@ -113,7 +116,8 @@ export function readMusicXml(source) {
       }
 
       function readNote(item) {
-        if (item.has("grace")) { missing.add("grace notes"); return; }
+        if (item.has("grace")) { readGrace(item); return; }
+        lastGrace = null;
         if (item.has("cue")) missing.add("the small size of cue notes");
         const chord = item.has("chord") && previous;
         const lasts = length(item.number("duration") ?? 0);
@@ -132,6 +136,7 @@ export function readMusicXml(source) {
         const event = {id: id("e"), onset: start, lasts, staff, voice: name, measure: index, order: everyEvent.length};
         if (item.find("rest")?.attributes.measure === "yes" || (item.has("rest") && !item.has("type") && !item.has("time-modification") && start[0] === 0 && !notated(lasts))) {
           previous = event;
+          placeGraces(key, last);
           return;      // silence needs no event
         }
         // The value that is written, unless it does not agree with the time it takes.
@@ -155,6 +160,7 @@ export function readMusicXml(source) {
         if (pitch) event.notes = [];
         else if (!item.has("rest")) return;
         else if (item.attributes["print-object"] === "no") event.hidden = true;
+        placeGraces(key, last, event);
         items.push(event);
         everyEvent.push(event);
         previous = event;
@@ -169,6 +175,32 @@ export function readMusicXml(source) {
           lyrics.set(verse, {verse, text: text.slice(0, 100), ...(goesOn ? {hyphen: true} : lyric.has("extend") && {extend: true})});
         }
         if (lyrics.size) event.lyrics = [...lyrics.values()].sort((a, b) => a.verse - b.verse);
+      }
+
+      // Grace notes wait for the note that follows them in their voice.
+      function readGrace(item) {
+        const pitch = readPitch(item), key = `${index} ${staffOf(item)} ${item.value("voice") ?? "1"}`;
+        if (!pitch) return;
+        if (item.has("chord") && lastGrace) { addNote(lastGrace, pitch, item); return; }
+        const type = VALUES[item.value("type")] ?? [1, 8], dur = dotsOf(type, Math.min(3, item.all("dot").length));
+        lastGrace = {id: id("e"), dur: notated(dur) ? dur : type, notes: [], voice: item.value("voice") ?? "1", staff: staffOf(item), measure: index, onset: cursor,
+          ...(item.find("grace").attributes.slash === "yes" && {slash: true})};
+        addNote(lastGrace, pitch, item);
+        const before = tracks.get(key)?.items.at(-1);
+        if (item.find("grace").attributes["steal-time-previous"] && before?.notes) attach("after", before, [lastGrace]);
+        else graces.set(key, [...graces.get(key) ?? [], lastGrace]);
+      }
+      function attach(list, event, small) {
+        for (const item of small) { item.host = event; item.onset = event.onset; }
+        event[list] = [...event[list] ?? [], ...small];
+      }
+      function placeGraces(key, last, next = null) {
+        const waiting = graces.get(key);
+        if (!waiting) return;
+        graces.delete(key);
+        if (next?.notes) attach("grace", next, waiting);
+        else if (last?.notes) attach("after", last, waiting);
+        else missing.add("grace notes before a rest");
       }
 
       function readPitch(item) {
@@ -226,9 +258,22 @@ export function readMusicXml(source) {
         const signs = [];
         for (const list of lists.flatMap(item => item.all("articulations"))) for (const {name} of list.children)
           if (SIGNS[name]) signs.push(SIGNS[name]); else missing.add("some articulations");
+        for (const sign of lists.flatMap(list => list.all("ornaments")).flatMap(list => list.children)) {
+          if (ORNAMENTS[sign.name]) signs.push(ORNAMENTS[sign.name]);
+          else if (sign.name === "wavy-line") readWavyLine(sign.attributes.type, event, voice);
+          else if (sign.name === "tremolo" && !["start", "stop", "unmeasured"].includes(sign.attributes.type)) event.tremolo = Math.min(4, Math.max(1, Number(sign.text) || 1));
+          else missing.add(sign.name === "tremolo" ? "tremolos between two notes" : "some ornaments");
+        }
+        if (openTrills.has(voice)) event.trillLine = true;
         if (lists.some(list => list.has("fermata"))) signs.push("fermata");
         if (signs.length) event.articulations = ARTICULATIONS.filter(name => signs.includes(name));
-        for (const child of lists.flatMap(list => list.children)) if (!KNOWN.has(child.name)) missing.add(child.name === "ornaments" ? "ornaments and tremolos" : "arpeggios, glissandos and other signs");
+        for (const child of lists.flatMap(list => list.children)) if (!KNOWN.has(child.name)) missing.add("arpeggios, glissandos and other signs");
+      }
+
+      // The line of a trill goes on over notes that repeat its pitch.
+      function readWavyLine(type, event, voice) {
+        if (type === "start") { openTrills.set(voice, event); event.trillLine = true; }
+        else if (type === "stop") openTrills.delete(voice);
       }
 
       function addTempo(onset, {text = null, beat = null, bpm = null}) {
@@ -348,12 +393,19 @@ export function readMusicXml(source) {
       if (item.notes && !item.notes.length) continue;
       pause(item.onset);
       at = item.end;
-      const {dur, ratio, tuplet, count: number, notes, hidden, articulations, lyrics} = item;
-      if (notes) notes.sort((a, b) => a.octave - b.octave || "CDEFGAB".indexOf(a.step) - "CDEFGAB".indexOf(b.step));
+      const {dur, ratio, tuplet, count: number, notes, hidden, articulations, lyrics, tremolo, trillLine} = item;
+      for (const list of [notes, ...GRACES.flatMap(name => (item[name] ?? []).map(small => small.notes))])
+        list?.sort((a, b) => a.octave - b.octave || "CDEFGAB".indexOf(a.step) - "CDEFGAB".indexOf(b.step));
+      const [grace, after] = GRACES.map(name => item[name]?.filter(small => small.notes.length).map(small => {
+        kept.add(small);
+        const {id, dur, notes, slash} = small;
+        return {id, dur, ...(slash && {slash}), notes};
+      }));
+      const around = notes ? {...(grace?.length && {grace}), ...(after?.length && {after}), ...(tremolo && {tremolo}), ...(trillLine && {trillLine})} : {};
       const sound = notes ? {notes} : {rest: true, ...(hidden && {hidden})};
       if (dur) events.push({id: item.id, dur, ...(ratio && {ratio, tuplet, ...(number >= 2 && number <= 99 && {count: number})}), ...sound,
-        ...(articulations && {articulations}), ...(lyrics && {lyrics})});
-      else splitEvent(item, sound, events);
+        ...(articulations && {articulations}), ...(lyrics && {lyrics}), ...around});
+      else splitEvent(item, sound, events, around);
       kept.add(item);
     }
     pause(total);
@@ -361,11 +413,12 @@ export function readMusicXml(source) {
   }
 
   // A length that one note cannot write becomes several, tied.
-  function splitEvent(item, sound, events) {
+  function splitEvent(item, sound, events, {grace, after, ...every}) {
     let last = null;
     item.parts.forEach((dur, i) => {
       const event = {id: i ? id("e") : item.id, dur, ...(sound.rest ? {rest: true} : {notes: i ? item.notes.map(note => ({id: id("n"), step: note.step, alter: note.alter, octave: note.octave})) : item.notes})};
-      if (!i) Object.assign(event, item.articulations && {articulations: item.articulations}, item.lyrics && {lyrics: item.lyrics});
+      if (!i) Object.assign(event, item.articulations && {articulations: item.articulations}, item.lyrics && {lyrics: item.lyrics}, grace && {grace});
+      Object.assign(event, every, after && i === item.parts.length - 1 && {after});
       if (last?.notes) last.notes.forEach((note, k) => document.spans.push({id: id("x"), type: "tie", from: note.id, to: event.notes[k].id}));
       events.push(event);
       last = event;

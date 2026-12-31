@@ -1,7 +1,7 @@
 // Transposition by an interval, with its written name: up a minor third is two
 // steps and three semitones. No browser access.
 import {compare} from "../model/fraction.js";
-import {clefFinder, diatonic, fromDiatonic, measureContexts} from "../model/music.js";
+import {clefFinder, diatonic, fromDiatonic, measureContexts, soundsOf} from "../model/music.js";
 import {checkChords, checkRange, eventsAt, notesOf, tracksOf, withTied} from "./notes.js";
 
 // [name, steps, semitones]
@@ -57,7 +57,9 @@ export function transpose(document, ids, {steps, semitones}, {keys = false} = {}
   const change = keys && ids === null;
   const inMeasure = id => change ? intervalFor(contexts.get(id).key, interval) : interval;
 
-  const all = ids ?? document.voices.flatMap(voice => voice.events.map(event => event.id));
+  const events = document.voices.flatMap(voice => voice.events), wanted = ids && new Set(ids);
+  // Grace notes follow the note they belong to.
+  const all = events.filter(event => !ids || wanted.has(event.id)).flatMap(event => soundsOf(event).map(sound => sound.id)).concat(ids ?? []);
   const found = notesOf(document, withTied(document, all)).filter(({voice}) => pitched(voice));
   // Tied notes keep the same name, also where the key changes between them.
   const intervals = new Map(found.map(({note, voice}) => [note.id, inMeasure(voice.measure)]));

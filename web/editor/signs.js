@@ -5,8 +5,8 @@
 // with them. Articulations, lyrics and fingering belong to notes.
 import {nextId} from "../model/document.js";
 import {compare, fraction} from "../model/fraction.js";
-import {measureContexts, staffList, voiceFinder} from "../model/music.js";
-import {eventIds, eventsAt, locate, tracksOf} from "./notes.js";
+import {measureContexts, soundsOf, staffList, voiceFinder} from "../model/music.js";
+import {eventIds, eventsAt, locate, soundPath, tracksOf} from "./notes.js";
 
 export const DYNAMICS = ["pp", "p", "mp", "mf", "f", "ff", "sfz", "fp"];
 const tidy = value => Math.round(value * 100) / 100 || 0;
@@ -49,18 +49,22 @@ export function toggleArticulation(document, ids, name) {
   });
 }
 
+// The line after a trill, and the strokes of a tremolo. Null takes them away.
+export const setOnNotes = (document, ids, field, value) => eventIds(document, ids).map(id => locate(document, id)).filter(({event}) => event.notes)
+  .filter(({event}) => (event[field] ?? null) !== value).flatMap(found => setOrRemove(document, eventPath(found, field), value, true));
+
 // Fingering from the lowest note of a chord to the highest: "1 3 5".
 export function setFingering(document, id, content) {
   const found = locate(document, id);
-  const notes = found.note ? [found.note] : found.event.notes ?? [];
+  const notes = found.note ? [found.note] : (found.grace?.value ?? found.event).notes ?? [];
   const values = content.trim().split(/\s+/).filter(Boolean);
   if (values.length > notes.length) throw new Error(`write at most ${notes.length} finger number${notes.length === 1 ? "" : "s"}, separated by spaces`);
   return notes.flatMap((note, i) => (note.fingering ?? null) === (values[i] ?? null) ? []
-    : setOrRemove(document, eventPath(found, "notes", "#" + note.id, "fingering"), values[i] ?? null, note.fingering !== undefined));
+    : setOrRemove(document, [...soundPath(found), "notes", "#" + note.id, "fingering"], values[i] ?? null, note.fingering !== undefined));
 }
 export function fingeringOf(document, id) {
-  const {event, note} = locate(document, id);
-  return (note ? [note] : event.notes ?? []).map(item => item.fingering).filter(Boolean).join(" ");
+  const {event, note, grace} = locate(document, id);
+  return (note ? [note] : (grace?.value ?? event).notes ?? []).map(item => item.fingering).filter(Boolean).join(" ");
 }
 
 // Sets the syllable of a verse; null removes it. `after` is "hyphen" when the
@@ -93,17 +97,24 @@ export function nextSung(document, id, step) {
 
 // ---- Spans ----
 
+const placeIn = ({event, name}) => soundsOf(event).findIndex(sound => sound.id === name);
+
 // The selected notes of each voice, in order of time.
 function selectedTracks(document, ids) {
   const tracks = new Map();
-  for (const id of eventIds(document, ids)) {
+  const seen = new Set();
+  for (const id of ids) {
     const found = locate(document, id);
-    if (!found.event.notes) continue;
+    if (!found?.event.notes) continue;
+    found.name = (found.grace?.value ?? found.event).id;
+    if (seen.has(found.name)) continue;
+    seen.add(found.name);
     const key = `${found.track.staff} ${found.track.voice}`;
     if (!tracks.has(key)) tracks.set(key, []);
     tracks.get(key).push(found);
   }
-  for (const list of tracks.values()) list.sort((a, b) => a.context.index - b.context.index || compare(a.onset, b.onset));
+  for (const list of tracks.values()) list.sort((a, b) => a.context.index - b.context.index || compare(a.onset, b.onset) ||
+    placeIn(a) - placeIn(b));
   return [...tracks.values()];
 }
 
@@ -111,7 +122,8 @@ function selectedTracks(document, ids) {
 // joined to the next one. The same slur again removes it.
 export function toggleSlur(document, ids) {
   const pairs = selectedTracks(document, ids).map(list =>
-    [list[0].event.id, list.length > 1 ? list.at(-1).event.id : neighbour(document, list[0].event.id, 1, event => event.notes)]).filter(([, to]) => to);
+    [list[0].name, list.length > 1 ? list.at(-1).name : list[0].grace?.list === "grace" ? list[0].event.id
+      : neighbour(document, list[0].event.id, 1, event => event.notes)]).filter(([, to]) => to);
   if (!pairs.length) throw new Error("select at least two notes, or a note with another one after it");
   const existing = pairs.map(([from, to]) => document.spans.find(span => span.type === "slur" && span.from === from && span.to === to));
   if (existing.every(Boolean)) return existing.map(span => ({op: "remove", path: ["spans", "#" + span.id]}));

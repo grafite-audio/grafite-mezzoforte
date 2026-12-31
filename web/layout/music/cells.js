@@ -9,6 +9,8 @@ export const MIDDLE = 4;   // staff position of the middle line
 const ACCIDENTAL_GAP = 0.22, DOT_GAP = 0.35, DOT_STEP = glyphs.augmentationDot.bbox[2] + 0.2;
 const FLAG_GAP = 0.3;      // the tail of a flag needs more air than a head
 const VOICE_GAP = 0.15;    // between heads of voices that cannot share a column
+export const GRACE_SIZE = 0.65;
+const GRACE_GAP = 0.35;    // between grace notes, and before the main one
 const RESTS = {"2/1": "restDoubleWhole", "1/1": "restWhole", "1/2": "restHalf", "1/4": "restQuarter",
   "1/8": "rest8th", "1/16": "rest16th", "1/32": "rest32nd", "1/64": "rest64th", "1/128": "rest128th", "1/256": "rest256th"};
 
@@ -58,6 +60,25 @@ function restPosition(event, others) {
   return event.forced === "up"
     ? Math.max(whole ? 6 : 8, even(Math.max(...positions, -9) + reach, 1))
     : Math.min(0, even(Math.min(...positions, 17) - (whole ? 4 : reach), -1));
+}
+
+// Grace notes in a row: each with its plan and x from the start of the row.
+export function planGraces(events) {
+  let x = 0;
+  const row = events.map(event => {
+    const {plans: [plan], left, right} = planCell([event]);
+    const at = x + left * GRACE_SIZE;
+    x = at + right * GRACE_SIZE + GRACE_GAP;
+    return {event, plan, x: at};
+  });
+  return {row, width: x};
+}
+
+// Grace notes of two voices that would touch stand one row before the other.
+function standAside(upper, lower) {
+  const positions = ({row}) => row.flatMap(({event}) => event.notes.map(note => note.position));
+  if (!upper.row.length || !lower.row.length || Math.min(...positions(upper)) - Math.max(...positions(lower)) > 2) return;
+  upper.width += lower.width;
 }
 
 // Returns {plans, left, right}: one plan for each event, and how far the cell
@@ -123,6 +144,13 @@ export function planCell(events) {
     return {event, name, width, dots, position, omitted: same && event === silent[1]};
   });
   for (const plan of plans) plan.right = right;
+  // Grace notes stand before everything else, or after it.
+  const small = sounding.map(({event}) => ({before: planGraces(event.grace ?? []), after: planGraces(event.after ?? [])}));
+  for (const side of ["before", "after"]) if (small.length === 2) standAside(...small.map(item => item[side]));
+  const [before, after] = ["before", "after"].map(side => Math.max(0, ...small.map(item => item[side].width)));
+  sounding.forEach((plan, i) => { plan.graces = small[i]; plan.gracesFrom = -left - small[i].before.width; });
+  left += before;
+  right += after && after + GRACE_GAP;
   return {plans, left, right};
 }
 

@@ -80,6 +80,11 @@ export const voiceFinder = remembered(document => {
   return (measure, staff, number = 1) => voices.get(`${measure} ${staff} ${number}`) ?? null;
 });
 
+// An event and its grace notes, in the order in which they sound, and the ids
+// of them all and of their notes.
+export const soundsOf = event => [...event.grace ?? [], event, ...event.after ?? []];
+export const namesIn = event => soundsOf(event).flatMap(({id, notes = []}) => [id, ...notes.map(note => note.id)]);
+
 // Gives each event its start and length. A whole-measure rest lasts `length`.
 export function timeline(events, length) {
   let onset = [0, 1];
@@ -149,7 +154,7 @@ export function impliedAlter(items, onset, key, step, octave) {
   let alter = keyAlter(key, step);
   for (const {event, onset: at} of items)
     if (compare(at, onset) < 0)
-      for (const note of event.notes ?? [])
+      for (const note of soundsOf(event).flatMap(({notes = []}) => notes))
         if (note.step === step && note.octave === octave) ({alter} = note);
   return alter;
 }

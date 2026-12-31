@@ -13,7 +13,11 @@ export const SYSTEM_LAYERS = ["background", "staves", "music", "annotations", "t
 export const MUSIC_LAYERS = ["staves", "music", "annotations"];
 export const CLEFS = ["G2", "F4", "C3", "C4", "percussion"];
 export const BREAKS = ["system", "page"];
-export const ARTICULATIONS = ["staccato", "tenuto", "accent", "marcato", "fermata"];
+export const ORNAMENTS = ["trill", "short-trill", "mordent", "turn", "inverted-turn"];
+// Signs over or under a note, from the closest to the farthest.
+export const ARTICULATIONS = ["staccato", "tenuto", "accent", "marcato", ...ORNAMENTS, "fermata"];
+// Lists of grace notes that an event may hold: before it and after it.
+export const GRACES = ["grace", "after"];
 // Hairpins are marks that also say when they end.
 export const HAIRPINS = ["crescendo", "diminuendo"];
 export const MARK_TYPES = ["dynamic", "direction", "chord", "tempo", ...HAIRPINS];
@@ -229,6 +233,20 @@ export function validateDocument(doc) {
   const spanTargets = new Set();
   const tuplets = new Set();
   const slots = new Set();
+  const checkNotes = (event, at) => {
+    const notes = objects(event.notes, `${at}.notes`);
+    check(notes.length > 0, `${at}.notes`, "needs at least one note");
+    for (const [note, on] of notes) {
+      check(typeof note.id === "string", on, "needs an id");
+      spanTargets.add(note.id);
+      check(note.fingering === undefined || isLabel(note.fingering, 5), `${on}.fingering`, "must be 1 to 5 characters");
+      check(/^[A-G]$/.test(note.step), `${on}.step`, "must be a letter from A to G");
+      check(Number.isInteger(note.alter) && Math.abs(note.alter) <= 2, `${on}.alter`,
+        "must be between -2 and 2");
+      check(Number.isInteger(note.octave) && note.octave >= 0 && note.octave <= 9, `${on}.octave`,
+        "must be between 0 and 9");
+    }
+  };
   for (const [voice, path] of objects(doc.voices, "voices")) {
     check(typeof voice.id === "string", path, "needs an id");
     check(measureIds.has(voice.measure), `${path}.measure`, "unknown measure");
@@ -278,21 +296,19 @@ export function validateDocument(doc) {
       }
       if (event.rest !== undefined) {
         check(event.rest === true || event.rest === "measure", `${at}.rest`, 'must be true or "measure"');
-        check(event.notes === undefined, at, "cannot be both a rest and notes");
+        for (const field of ["notes", "trillLine", "tremolo", ...GRACES]) check(event[field] === undefined, `${at}.${field}`, "does not belong to a rest");
         check([undefined, true, false].includes(event.hidden), `${at}.hidden`, "must be true or false");
         continue;
       }
-      const notes = objects(event.notes, `${at}.notes`);
-      check(notes.length > 0, `${at}.notes`, "needs at least one note");
-      for (const [note, on] of notes) {
-        check(typeof note.id === "string", on, "needs an id");
-        spanTargets.add(note.id);
-        check(note.fingering === undefined || isLabel(note.fingering, 5), `${on}.fingering`, "must be 1 to 5 characters");
-        check(/^[A-G]$/.test(note.step), `${on}.step`, "must be a letter from A to G");
-        check(Number.isInteger(note.alter) && Math.abs(note.alter) <= 2, `${on}.alter`,
-          "must be between -2 and 2");
-        check(Number.isInteger(note.octave) && note.octave >= 0 && note.octave <= 9, `${on}.octave`,
-          "must be between 0 and 9");
+      checkNotes(event, at);
+      check([undefined, true, false].includes(event.trillLine), `${at}.trillLine`, "must be true or false");
+      check(event.tremolo === undefined || (Number.isInteger(event.tremolo) && event.tremolo >= 1 && event.tremolo <= 4), `${at}.tremolo`, "must be between 1 and 4 strokes");
+      for (const list of GRACES) for (const [small, on] of event[list] === undefined ? [] : objects(event[list], `${at}.${list}`)) {
+        check(typeof small.id === "string", on, "needs an id");
+        spanTargets.add(small.id);
+        check(isFraction(small.dur) && notated(small.dur), `${on}.dur`, "is not a writable duration");
+        check([undefined, true, false].includes(small.slash), `${on}.slash`, "must be true or false");
+        checkNotes(small, on);
       }
     }
   }

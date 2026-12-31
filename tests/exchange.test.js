@@ -17,7 +17,7 @@ import {extractPart, partLabel} from "../web/editor/parts.js";
 import {layoutDocument} from "../web/layout/layout.js";
 import {writePdf} from "../web/render/pdf.js";
 import {pageToFile} from "../web/render/svg.js";
-import {deepFreeze, pianoScore, randomSource, read, score, textItem, twoVoices} from "./helpers.js";
+import {decorate, deepFreeze, pianoScore, randomSource, read, score, textItem, twoVoices} from "./helpers.js";
 
 const sample = name => deepFreeze(parseDocument(read(`../web/samples/${name}.mezzo`)));
 const roundTrip = document => readMusicXml(writeMusicXml(document));
@@ -34,10 +34,14 @@ function music(document) {
     let tuplet = 0, before = null;
     voices.push([place, voice.events.map((event, i) => {
       names.set(event.id, `${place} ${i}`);
-      const {id: _, notes, tuplet: group, ...rest} = event;
+      const {id: _, notes, tuplet: group, grace, after, ...rest} = event;
+      const small = (list, name) => list && {[name]: list.map(({id, notes, ...item}, k) => {
+        names.set(id, `${place} ${i} ${name} ${k}`);
+        return {...item, notes: notes.map(({id, ...note}) => note)};
+      })};
       if (group && group !== before) tuplet++;
       before = group;
-      return {...rest, ...(group && {tuplet}), ...(notes && {notes: notes.toSorted((a, b) => diatonic(a) - diatonic(b)).map(({id, ...note}) => {
+      return {...rest, ...small(grace, "grace"), ...small(after, "after"), ...(group && {tuplet}), ...(notes && {notes: notes.toSorted((a, b) => diatonic(a) - diatonic(b)).map(({id, ...note}) => {
         names.set(id, `${place} ${i} ${note.step}${note.octave}`);
         return note;
       })})};
@@ -131,6 +135,7 @@ test("random music comes back", () => {
       const first = random(5), last = first + random(6 - first);
       return {id: `k${i}`, type: i ? "crescendo" : "diminuendo", measure: `m${first + 1}`, staff: "s2", onset: fraction(random(4), 8), until: {measure: `m${last + 1}`, onset: fraction(5 + random(4), 8)}};
     });
+    if (round % 2) decorate(document, random);
     assert.deepEqual(validateDocument(document), []);
     same(document);
   }
@@ -150,7 +155,8 @@ test("files of other programs", () => {
   assert.equal(document.spans[0].type, "tie");
   assert.deepEqual(second.map(event => [event.dur.join("/"), event.hidden ?? false]), [["1/2", true], ["1/2", false]]);
   assert.deepEqual(second[1].articulations, ["staccato"]);
-  assert.deepEqual(missing.sort(), ["grace notes", "ornaments and tremolos", "some articulations"]);
+  assert.deepEqual(missing.sort(), ["some articulations"]);
+  assert.deepEqual([second[1].tremolo, second[1].grace.length], [3, 1]);
   // Tempo words, a metronome mark, rehearsal marks and a hairpin over two notes.
   const words = readMusicXml(file(`<direction><direction-type><words>Presto</words></direction-type><sound tempo="180"/></direction><direction><direction-type><rehearsal>A</rehearsal></direction-type></direction>` +
     `<direction><direction-type><wedge type="crescendo"/></direction-type></direction>${note("C", 4, "half")}${note("D", 4, "half")}<direction><direction-type><wedge type="stop"/></direction-type></direction>`)).document;

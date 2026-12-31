@@ -43,7 +43,8 @@ articTenutoAbove articTenutoBelow articMarcatoAbove articMarcatoBelow
 fermataAbove fermataBelow repeatDots segno coda
 dynamicPiano dynamicMezzo dynamicForte dynamicSforzando dynamicRinforzando dynamicZ
 tuplet0 tuplet1 tuplet2 tuplet3 tuplet4 tuplet5 tuplet6 tuplet7 tuplet8
-tuplet9
+tuplet9 restHBar tremolo1 tremolo2 tremolo3 tremolo4 wiggleTrill
+ornamentTrill ornamentShortTrill ornamentMordent ornamentTurn ornamentTurnInverted
 """.split()
 STYLES = {"regular": "Regular", "bold": "Bold",
           "italic": "Italic", "boldItalic": "BoldItalic"}

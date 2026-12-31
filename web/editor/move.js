@@ -18,7 +18,8 @@ function join(there, moved) {
   const articulations = [...new Set([...there.articulations ?? [], ...moved.articulations ?? []])];
   const verses = new Set((there.lyrics ?? []).map(lyric => lyric.verse));
   const lyrics = [...there.lyrics ?? [], ...(moved.lyrics ?? []).filter(lyric => !verses.has(lyric.verse))].sort((a, b) => a.verse - b.verse);
-  return {...there, notes, ...(articulations.length && {articulations}), ...(lyrics.length && {lyrics})};
+  return {...there, notes, ...(articulations.length && {articulations}), ...(lyrics.length && {lyrics}),
+    ...(moved.grace && !there.grace && {grace: moved.grace}), ...(moved.after && !there.after && {after: moved.after})};
 }
 
 // `to` is {voice: true} for the other voice, or {staff: -1} or {staff: 1} for
@@ -51,7 +52,7 @@ export function moveNotes(document, ids, to) {
       for (const {event} of unit.items) {
         const moving = (event.notes ?? []).filter(note => wanted.has(note.id));
         const all = moving.length && moving.length === event.notes.length;
-        const {lyrics: _, ...plain} = event;
+        const {lyrics, grace, after, ...plain} = event;
         taken.push({...(!moving.length ? rest(event) : all ? event : {...plain, id: draft.newId("e"), notes: moving}), ...(tuplet && {tuplet})});
         left.push(!moving.length ? event : all ? rest(event) : {...event, notes: event.notes.filter(note => !wanted.has(note.id))});
       }
@@ -80,7 +81,7 @@ export function moveNotes(document, ids, to) {
   for (const span of document.spans.filter(({id}) => !present.has(id))) {
     const from = renamed.get(span.from) ?? span.from, end = renamed.get(span.to) ?? span.to;
     const a = locate(draft.document, from), b = locate(draft.document, end);
-    if (a.event.id === b.event.id || a.track.staff !== b.track.staff) { lost++; continue; }
+    if (!a || !b || from === end || a.track.staff !== b.track.staff) { lost++; continue; }
     if (draft.document.spans.some(other => other.type === span.type && other.from === from && other.to === end)) continue;
     draft.apply({op: "insert", path: ["spans"], value: {...span, from, to: end}});
   }

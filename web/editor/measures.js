@@ -2,7 +2,7 @@
 // breaks. Lists of operations, no browser access.
 import {nextId} from "../model/document.js";
 import {add, compare, multiply, subtract} from "../model/fraction.js";
-import {clefFinder, contentEnd, measureContexts, staffList, timeLength, timeline} from "../model/music.js";
+import {clefFinder, contentEnd, measureContexts, namesIn, staffList, timeLength, timeline} from "../model/music.js";
 import {applyOperations} from "../model/operations.js";
 import {pasteNotes} from "./clipboard.js";
 import {appendMeasure, contextOf, Draft, eventsAt, fill, removeSpans, tracksOf, VOICES, writeEvents} from "./notes.js";
@@ -91,7 +91,7 @@ export function deleteMeasure(document, id) {
   const context = contextOf(document, id);
   const next = document.measures[context.index + 1];
   for (const voice of document.voices.filter(voice => voice.measure === id)) {
-    removeSpans(draft, new Set(voice.events.flatMap(event => [event.id, ...(event.notes ?? []).map(note => note.id)])));
+    removeSpans(draft, new Set(voice.events.flatMap(namesIn)));
     draft.apply({op: "remove", path: ["voices", "#" + voice.id]});
   }
   // The following measures keep their time and key.
@@ -192,7 +192,8 @@ function gather(document, measures, length) {
       if (event.rest === "measure" || (event.rest && !event.tuplet && !event.hidden && !event.articulations)) return;
       const last = items.at(-1), start = add(at.get(voice.measure), onset);
       const plain = other => other.notes && !other.tuplet;
-      const extra = (event.articulations ?? []).filter(name => name !== "fermata").length || event.lyrics || event.notes?.some(note => note.fingering);
+      const extra = (event.articulations ?? []).filter(name => name !== "fermata").length || event.lyrics || event.grace || last?.event.after ||
+        event.notes?.some(note => note.fingering) || event.tremolo !== last?.event.tremolo || event.trillLine !== last?.event.trillLine;
       if (i === 0 && last && plain(last.event) && plain(event) && !extra && compare(add(last.onset, last.event.dur), start) === 0 &&
         last.event.notes.length === event.notes.length) {
         const links = last.event.notes.map(note => ties.get(last.tails?.get(note.id) ?? note.id));
@@ -202,6 +203,7 @@ function gather(document, measures, length) {
           same.set(event.id, last.event.id);
           last.tails = tails;
           last.event = {...last.event, dur: add(last.event.dur, event.dur),
+            ...(event.after && {after: event.after}),
             ...(event.articulations && {articulations: [...last.event.articulations ?? [], "fermata"]})};
           return;
         }
@@ -247,7 +249,7 @@ export function rebar(document, id, time) {
     const {tracks, name, joined} = gather(document, run, old);
     const at = new Map(run.map((context, i) => [context.id, multiply(old, [i, 1])]));
     const inside = new Set(document.voices.filter(voice => at.has(voice.measure))
-      .flatMap(voice => voice.events.flatMap(event => [event.id, ...(event.notes ?? []).map(note => note.id)])));
+      .flatMap(voice => voice.events.flatMap(namesIn)));
     const touching = document.spans.filter(span => inside.has(span.from) || inside.has(span.to));
     const spans = touching.filter(span => !joined.has(span.id)).map(span => ({...span, from: name(span.from), to: name(span.to)}));
     const marks = (document.marks ?? []).filter(mark => at.has(mark.measure)), clefs = (document.clefs ?? []).filter(change => at.has(change.measure));

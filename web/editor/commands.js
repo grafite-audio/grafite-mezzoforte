@@ -1,6 +1,7 @@
 // What the user can do to a document, as lists of operations. No browser
 // access: every command can be tested in Node.
 import {MUSIC_LAYERS, nextId} from "../model/document.js";
+import {soundsOf} from "../model/music.js";
 import {findSign, signIds} from "./signs.js";
 import {placeText} from "../layout/free-items.js";
 
@@ -32,7 +33,7 @@ export const findItem = (document, id) => document.freeItems.find(item => item.i
 export function selectableIds(document) {
   const open = new Set(document.layers.filter(layer => layer.visible && !layer.locked).map(layer => layer.id));
   const ids = new Set(document.freeItems.filter(item => open.has(item.layer)).map(item => item.id));
-  if (open.has("music")) for (const voice of document.voices) for (const event of voice.events) ids.add(event.id);
+  if (open.has("music")) for (const voice of document.voices) for (const event of voice.events) for (const {id} of soundsOf(event)) ids.add(id);
   for (const {id, layer} of signIds(document)) if (open.has(layer)) ids.add(id);
   return ids;
 }

@@ -101,7 +101,7 @@ function edgeOf({drawing, fingers = []}, up) {
 }
 // Syllables keep to the column even when a second voice pushes a head aside.
 const syllableCentre = ({x, plan}) => x + (plan.width ?? 0) / 2;
-const centreOf = ({x, plan}) => x + (plan.shift ?? 0) + (plan.width ?? 0) / 2;
+const centreOf = ({x, plan, event: {size = 1}}) => x + ((plan.shift ?? 0) + (plan.width ?? 0) / 2) * size;
 
 export const bezier = ([a, b, c, d], t) => {
   const u = 1 - t;
@@ -154,7 +154,7 @@ export function drawMarks(system, rows, {spans, marks, orderOf, indexOf, lyricSt
   const skylines = rows.map(items => new Skyline(items));
   const add = (row, item, ...boxes) => { out[row].push(item); skylines[row].add(...boxes.length ? boxes : [item]); };
   const events = [...system.events.values()];
-  const inRow = row => events.filter(entry => entry.row === row && entry.event.id);
+  const inRow = row => events.filter(entry => entry.row === row && entry.event.id && !entry.event.size);
   const measureOf = new Map(system.measures.map(measure => [measure.id, measure]));
   const rowOf = new Map(staves.map((staff, i) => [staff.id, i]));
   const here = marks.filter(mark => !mark.until && measureOf.has(mark.measure) && rowOf.has(mark.staff)).map(mark => {
@@ -192,7 +192,7 @@ export function drawMarks(system, rows, {spans, marks, orderOf, indexOf, lyricSt
     const fingered = (entry.plan.heads ?? []).filter(({note}) => note.note?.fingering).sort((a, b) => a.note.position - b.note.position);
     const up = entry.event.forced ? entry.event.forced === "up" : !lowerStaves.has(entry.row);
     for (const {note, x: dx} of up ? fingered : fingered.reverse()) {
-      const {fingering} = note.note, half = textWidth(fingering, SIZES.fingering) / 2, x = entry.x + dx + entry.plan.width / 2;
+      const {fingering} = note.note, half = textWidth(fingering, SIZES.fingering) / 2, {size = 1} = entry.event, x = entry.x + (dx + entry.plan.width / 2) * size;
       const skyline = skylines[entry.row];
       const baseline = up ? skyline.top(x - half - 0.3, x + half + 0.3) - 0.35 : skyline.bottom(x - half - 0.3, x + half + 0.3) + 0.35 + 1.05;
       const item = words(fingering, x, baseline, SIZES.fingering, {anchor: 0.5});
@@ -203,21 +203,28 @@ export function drawMarks(system, rows, {spans, marks, orderOf, indexOf, lyricSt
     }
   }
 
+  drawTrillLines();
+
   // Slurs: the shorter ones go inside.
   const inside = (a, b) => (a ? a.x : system.start) - (b ? b.x : system.end);
   const taken = new Map();     // slurs already starting or ending at a note
   for (const {span, a, b, row} of parts.sort((p, q) => inside(q.a, q.b) - inside(p.a, p.b))) {
-    const under = events.filter(entry => entry.row === row && entry.event.notes.length &&
+    const under = events.filter(entry => entry.row === row && !entry.event.size && entry.event.notes.length &&
       entry.event.voice === (a ?? b)?.event.voice && entry.x >= (a?.x ?? system.start) && entry.x <= (b?.x ?? system.end));
     const forced = (a ?? b)?.event.forced;
-    const up = span.side ? span.side === "up" : forced ? forced === "up"
+    // A slur of grace notes goes away from their stems.
+    const small = [a, b].find(entry => entry?.event.size)?.event;
+    const up = span.side ? span.side === "up" : small ? small.stem === "down" : forced ? forced === "up"
       : under.some(({event}) => event.stem ? event.stem === "down" : event.notes[0].position >= 4);
     const sign = up ? -1 : 1;
     const end = entry => {
+      // Between a grace note and its note, the slur ends beside the head.
+      if (small && !entry.event.size && entry.event.stem === (up ? "up" : "down"))
+        return [up ? entry.x + entry.plan.stemX + 0.3 : entry.x + (entry.plan.shift ?? 0) - 0.15, lineY(entry.event.notes.at(up ? -1 : 0).position) + sign * 0.55];
       const onStem = entry.event.stem === (up ? "up" : "down");
       const key = `${entry.event.id} ${up}`, others = taken.get(key) ?? 0;
       taken.set(key, others + 1);
-      return [onStem ? entry.x + entry.plan.stemX : centreOf(entry), edgeOf(entry, up) + sign * (0.35 + others * 0.7)];
+      return [onStem ? entry.x + entry.plan.stemX * (entry.event.size ?? 1) : centreOf(entry), edgeOf(entry, up) + sign * (0.35 + others * 0.7)];
     };
     const [x1, y1] = a ? end(a) : [system.start + 0.3, null];
     const [x2, y2] = b ? end(b) : [system.end - 0.3, null];
@@ -306,6 +313,31 @@ export function drawMarks(system, rows, {spans, marks, orderOf, indexOf, lyricSt
     }
   });
   return {out, slurs, skylines};
+
+  // Wavy lines after trills. Notes held by ties share one line.
+  function drawTrillLines() {
+    const {wiggleTrill: {advance, bbox}, ornamentTrill} = glyphs;
+    const middle = item => (item.bbox[1] + item.bbox[3]) / 2;
+    rows.forEach((_, row) => [1, 2].forEach(voice => {
+      const own = inRow(row).filter(entry => entry.event.voice === voice).sort((a, b) => a.x - b.x);
+      for (let i = 0; i < own.length; i++) {
+        if (!own[i].event.event.trillLine) continue;
+        const first = own[i], sign = first.drawing.items.find(item => item.name === "ornamentTrill");
+        const goesOn = ({event}, next) => next?.trillLine && !next.grace && !event.event.after && !next.articulations?.includes("trill");
+        while (goesOn(own[i], own[i + 1]?.event.event)) i++;
+        const x1 = sign ? sign.x + ornamentTrill.bbox[2] + 0.2 : first.x;
+        // It ends before what comes next, and before notes of the other voice at its height.
+        const inWay = ({event, drawing: {box: [, top, , height]}}) => event.voice === voice || (sign && top < sign.y + 0.3 && top + height > sign.y - 1.8);
+        const x2 = Math.min(...events.filter(entry => entry.row === row && entry.x > own[i].x && inWay(entry)).map(entry => entry.drawing.box[0]),
+          system.measures.findLast(measure => measure.start <= own[i].x).end) - 0.3;
+        const count = Math.floor((x2 - x1) / advance);
+        if (count < 1) continue;
+        const y = sign ? sign.y - middle(ornamentTrill) + middle(glyphs.wiggleTrill) : skylines[row].top(x1, x2, 0) - 0.5 + bbox[1];
+        const items = Array.from({length: count}, (_, k) => glyph("wiggleTrill", x1 + k * advance, y, 1));
+        add(row, group(items, boxOfAll(items), {role: "trill-line"}));
+      }
+    }));
+  }
 
   // Brackets of the endings, all at one height over the first staff, and how
   // often a repeat is played when it is more than twice.

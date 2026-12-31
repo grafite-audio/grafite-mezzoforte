@@ -10,7 +10,7 @@ import * as signs from "../web/editor/signs.js";
 import {layoutDocument} from "../web/layout/layout.js";
 import {chordText} from "../web/layout/music/marks.js";
 import {boxOf, leaves} from "../web/layout/music/shapes.js";
-import {deepFreeze, pianoScore, randomSource, score, twoVoices} from "./helpers.js";
+import {decorate, deepFreeze, pianoScore, randomSource, score, twoVoices} from "./helpers.js";
 
 function run(document, operations) {
   const result = applyOperations(deepFreeze(document), operations);
@@ -261,6 +261,7 @@ test("signs keep clear of notes and of each other", () => {
       const place = (at, end) => ({measure: document.measures[Math.floor(at / 4)].id, onset: [[0, 1], [1, 4], [1, 2], [3, 4], [1, 1]][at % 4 + end]});
       document.marks.push({id: `y${i}`, type, staff: "s1", ...place(from, 0), until: place(to, 1)});
     }
+    if (round % 4 > 1) decorate(document, random, 5);
     assert.deepEqual(validateDocument(document), []);
     const items = itemsOf(layoutDocument(document));
     const shapes = items.filter(item => item.layer === "music" || (item.layer === "annotations" && item.role !== "measure-number"))

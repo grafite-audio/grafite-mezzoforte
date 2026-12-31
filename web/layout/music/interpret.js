@@ -1,8 +1,8 @@
 // First step of the music layout: what the notes mean on paper. It decides
 // accidentals, stem directions and beam groups, but no positions.
 import {add, compare, fraction, notated} from "../../model/fraction.js";
-import {MIDDLE} from "./cells.js";
-import {clefFinder, contentEnd, keyAlter, measureContexts, staffList, staffPosition, timeline, voiceFinder}
+import {GRACE_SIZE, MIDDLE} from "./cells.js";
+import {clefFinder, contentEnd, keyAlter, measureContexts, soundsOf, staffList, staffPosition, timeline, voiceFinder}
   from "../../model/music.js";
 
 const ACCIDENTALS = {"-2": "accidentalDoubleFlat", "-1": "accidentalFlat", 0: "accidentalNatural",
@@ -78,6 +78,18 @@ function direct(notes) {
 
 const STATUS = ["incomplete", "complete", "overfull"];
 
+// Grace notes are small events without a duration of their own. Their stems go
+// up, except in a second voice.
+function interpretGraces(list, voice, forced, notesOf) {
+  const events = (list ?? []).map(small => {
+    const {base, dots} = notated(small.dur);
+    return {event: small, id: small.id, voice, forced: null, size: GRACE_SIZE, slash: Boolean(small.slash), onset: [0, 1], duration: small.dur,
+      base, dots, notes: notesOf(small), flags: flagsOf(base), stem: compare(base, [1, 1]) < 0 ? forced ?? "up" : null, beam: null};
+  });
+  if (events.length > 1 && events.every(event => event.flags)) for (const event of events) event.beam = events;
+  return events;
+}
+
 // Interprets the voices of one staff in one measure. With two voices the
 // first has its stems up and the second down. `clefAt` gives the clef of a moment.
 function interpretStaff(sources, context, clefAt, tied, joined) {
@@ -87,9 +99,10 @@ function interpretStaff(sources, context, clefAt, tied, joined) {
     const forced = two ? ["up", "down"][i] : null;
     const events = items.map(({event, onset, duration}) => {
       const {base, dots} = event.rest === "measure" ? {base: [1, 1], dots: 0} : notated(event.dur);
-      const notes = (event.notes ?? []).map(note => ({id: note.id, note, position: staffPosition(note, clefAt(onset)), accidental: null, tied: joined.has(note.id)}))
+      const notesOf = ({notes = []}) => notes.map(note => ({id: note.id, note, position: staffPosition(note, clefAt(onset)), accidental: null, tied: joined.has(note.id)}))
         .sort((a, b) => a.position - b.position);
-      return {event, id: event.id, voice: i + 1, forced, hidden: Boolean(event.rest && event.hidden), tuplet: event.tuplet ?? null,
+      const notes = notesOf(event), [grace, after] = [event.grace, event.after].map(list => interpretGraces(list, i + 1, forced, notesOf));
+      return {event, grace, after, id: event.id, voice: i + 1, forced, hidden: Boolean(event.rest && event.hidden), tuplet: event.tuplet ?? null,
         onset, duration, base, dots, notes, flags: flagsOf(base), measureRest: event.rest === "measure", stem: null, beam: null};
     });
     beam(events, context.time);
@@ -102,7 +115,7 @@ function interpretStaff(sources, context, clefAt, tied, joined) {
   // Accidentals hold for the whole staff, in the order in which notes sound.
   const altered = new Map();
   const inOrder = voices.flatMap(voice => voice.events).sort((a, b) => compare(a.onset, b.onset) || a.voice - b.voice);
-  for (const {notes} of inOrder)
+  for (const {notes} of inOrder.flatMap(soundsOf))
     for (const item of notes) {
       const {step, octave, alter} = item.note;
       // A tied note repeats no accidental, and gives none to later notes.
@@ -119,7 +132,7 @@ export function findTies(document) {
   const ties = document.spans.filter(span => span.type === "tie");
   if (!ties.length) return [];
   const notes = new Map(document.voices.flatMap(voice => voice.events.flatMap(event =>
-    (event.notes ?? []).map(note => [note.id, `${note.step}${note.alter} ${note.octave}`]))));
+    soundsOf(event).flatMap(({notes = []}) => notes).map(note => [note.id, `${note.step}${note.alter} ${note.octave}`]))));
   return ties.filter(({from, to}) => notes.has(from) && notes.get(from) === notes.get(to));
 }
 

@@ -1,6 +1,7 @@
 // Parts taken out of a score. Each is a document of its own: later changes to
 // the score do not reach it. No browser access.
 import {nextId} from "../model/document.js";
+import {namesIn} from "../model/music.js";
 
 export const partLabel = (document, id) => {
   const at = document.parts.findIndex(part => part.id === id);
@@ -12,7 +13,7 @@ export function extractPart(document, id) {
   const staves = new Set(part.staves.map(staff => staff.id)), [first] = part.staves;
   const {groups: _, marks, clefs, ...rest} = document;
   const voices = document.voices.filter(voice => staves.has(voice.staff));
-  const present = new Set(voices.flatMap(voice => voice.events.flatMap(event => [event.id, ...(event.notes ?? []).map(note => note.id)])));
+  const present = new Set(voices.flatMap(voice => voice.events.flatMap(namesIn)));
   // Tempo marks belong to everybody, and stand over the first staff.
   const ownMarks = (marks ?? []).filter(mark => mark.type === "tempo" || staves.has(mark.staff))
     .map(mark => staves.has(mark.staff) ? mark : {...mark, staff: first.id});

@@ -2,6 +2,7 @@
 // staff spaces, x grows to the right and y down from the top line.
 import font from "../../data/music-font.js";
 import {glyph, group, line, path, polygon} from "../scene.js";
+import {ORNAMENTS} from "../../model/document.js";
 import {MIDDLE, STEM} from "./cells.js";
 import {stubPointsRight} from "./interpret.js";
 
@@ -55,14 +56,20 @@ const nearHead = event => event.stem === "up" ? event.notes.at(-1) : event.notes
 const farHead = event => event.stem === "up" ? event.notes[0] : event.notes.at(-1);
 
 function freeStemEnd(event) {
-  const y = lineY(nearHead(event).position);
+  const y = lineY(nearHead(event).position), {size = 1} = event;
+  if (size < 1) return y + (event.stem === "up" ? -1 : 1) * STEM_LENGTH * size;
+  const length = STEM_LENGTH + tremoloRoom(event);
   // Stems of notes on ledger lines reach the middle line.
-  return event.stem === "up" ? Math.min(y - STEM_LENGTH, middleY) : Math.max(y + STEM_LENGTH, middleY);
+  return event.stem === "up" ? Math.min(y - length, middleY) : Math.max(y + length, middleY);
 }
+// Strokes on a stem that has flags or beams make it longer.
+const tremoloRoom = ({event, flags}) => event?.tremolo ? Math.max(0, (event.tremolo - 2) * 0.75) + (flags ? 0.5 + flags * 0.5 : 0) : 0;
 
 // Signs over or under a note, from the closest to the farthest. The first two
 // may stand inside the staff, in a space.
-const ARTICULATIONS = {staccato: "articStaccato", tenuto: "articTenuto", accent: "articAccent", marcato: "articMarcato", fermata: "fermata"};
+const ARTICULATIONS = {staccato: "articStaccato", tenuto: "articTenuto", accent: "articAccent", marcato: "articMarcato",
+  trill: "ornamentTrill", "short-trill": "ornamentShortTrill", mordent: "ornamentMordent", turn: "ornamentTurn", "inverted-turn": "ornamentTurnInverted", fermata: "fermata"};
+export const articulationGlyph = (name, up = true) => ORNAMENTS.includes(name) ? ARTICULATIONS[name] : ARTICULATIONS[name] + (up ? "Above" : "Below");
 export const ARTICULATION_NAMES = Object.keys(ARTICULATIONS);
 
 const TIE_ROOM = 0.8;
@@ -82,9 +89,9 @@ function drawArticulations(event, plan, x, items) {
   };
   const edges = new Map();
   for (const name of names) {
-    const up = forced ? usual : usual || name === "marcato" || name === "fermata";
+    const up = forced ? usual : usual || name === "marcato" || name === "fermata" || ORNAMENTS.includes(name);
     const sign = up ? -1 : 1;
-    const symbol = ARTICULATIONS[name] + (up ? "Above" : "Below");
+    const symbol = articulationGlyph(name, up);
     const [left, bottom, right, top] = glyphs[symbol].bbox;
     // A tie on this side starts between the head and the sign.
     let edge = edges.get(up) ?? start(up) + (hasTie(event, up) ? sign * TIE_ROOM : 0), centreY;
@@ -100,6 +107,14 @@ function drawArticulations(event, plan, x, items) {
   }
 }
 
+// The strokes stand between the near head and what the free end of the stem holds.
+function tremoloSign(event, plan, stemX, end) {
+  const {tremolo} = event.event, sign = event.stem === "up" ? 1 : -1;
+  const taken = event.beam ? event.flags * BEAM_STEP : event.flags ? 1.6 + event.flags * 0.5 : 0;
+  const near = lineY(nearHead(event).position) - sign * 0.6, free = end + sign * taken;
+  return glyph(`tremolo${tremolo}`, stemX, (near + free) / 2, 1);
+}
+
 function drawEvent(event, plan, x, stemEnd) {
   const items = [];
   if (!event.notes.length) {
@@ -109,35 +124,42 @@ function drawEvent(event, plan, x, stemEnd) {
     drawArticulations(event, plan, x, items);
     return group(items, boxOfAll(items), {id: event.id, role: "rest"});
   }
-  const reach = defaults.legerLineExtension;
+  const {size = 1} = event, reach = defaults.legerLineExtension * size;
   const lowest = event.notes[0].position, highest = event.notes.at(-1).position;
   const ledger = position => {
-    const at = plan.heads.filter(({note}) => position < 0 ? note.position <= position : note.position >= position).map(head => head.x);
-    items.push(line(x + Math.min(...at) - reach, lineY(position), x + Math.max(...at) + plan.width + reach, lineY(position),
+    const at = plan.heads.filter(({note}) => position < 0 ? note.position <= position : note.position >= position).map(head => head.x * size);
+    items.push(line(x + Math.min(...at) - reach, lineY(position), x + Math.max(...at) + plan.width * size + reach, lineY(position),
       defaults.legerLineThickness));
   };
   for (let position = -2; position >= lowest; position -= 2) ledger(position);
   for (let position = 10; position <= highest; position += 2) ledger(position);
   if (event.stem) {
     const {anchors} = glyphs[plan.name];
-    const start = lineY(farHead(event).position) - (event.stem === "up" ? anchors.stemUpSE[1] : anchors.stemDownNW[1]);
+    const start = lineY(farHead(event).position) - (event.stem === "up" ? anchors.stemUpSE[1] : anchors.stemDownNW[1]) * size;
+    const stemX = x + plan.stemX * size;
     let end = stemEnd ?? freeStemEnd(event);
+    if (event.slash) {
+      const sign = event.stem === "up" ? 1 : -1;
+      items.push(line(stemX - 0.6, end + sign * 1.75, stemX + 0.8, end + sign * 0.55, STEM));
+    }
+    if (event.event?.tremolo) items.push(tremoloSign(event, plan, stemX, end));
     if (plan.flag) {
       const {anchors: flagAnchors} = glyphs[plan.flag];
-      items.push(glyph(plan.flag, x + plan.stemX - STEM / 2, end, 1));
-      end -= (flagAnchors.stemUpNW ?? flagAnchors.stemDownSW)[1];
+      items.push(glyph(plan.flag, stemX - STEM / 2 * size, end, size));
+      end -= (flagAnchors.stemUpNW ?? flagAnchors.stemDownSW)[1] * size;
     }
-    items.push(line(x + plan.stemX, start, x + plan.stemX, end, STEM));
-  }
-  for (const {note, x: dx} of plan.heads) items.push(glyph(plan.name, x + dx, lineY(note.position), 1, {id: note.id}));
-  for (const {note, x: dx} of plan.accidentals) items.push(glyph(note.accidental, x + dx, lineY(note.position), 1));
-  for (const row of plan.dotRows) for (const dx of plan.dots) items.push(glyph("augmentationDot", x + dx, lineY(row), 1));
+    items.push(line(stemX, start, stemX, end, STEM * size));
+  } else if (event.event?.tremolo) items.push(glyph(`tremolo${event.event.tremolo}`, x + (plan.shift + plan.width / 2) * size, lineY(highest) - 1.6 - (event.event.tremolo - 1) * 0.35, size));
+  for (const {note, x: dx} of plan.heads) items.push(glyph(plan.name, x + dx * size, lineY(note.position), size, {id: note.id}));
+  for (const {note, x: dx} of plan.accidentals) items.push(glyph(note.accidental, x + dx * size, lineY(note.position), size));
+  for (const row of plan.dotRows) for (const dx of plan.dots) items.push(glyph("augmentationDot", x + dx * size, lineY(row), size));
   drawArticulations(event, plan, x, items);
   return group(items, boxOfAll(items), {id: event.id, role: "note"});
 }
 
 // The beam line of a group: y at the first stem and slope.
 function beamLine(members) {
+  const {size = 1} = members[0].event;
   const up = members[0].event.stem === "up";
   const sign = up ? 1 : -1;   // from here on, "above" is towards the beam
   const ys = members.map(({event}) => sign * lineY(nearHead(event).position));
@@ -151,16 +173,16 @@ function beamLine(members) {
     slant = Math.sign(rise) * Math.min([0.25, 0.5, 0.75, 1, 1, 1, 1.25][Math.min(Math.abs(rise) * 2, 7) - 1], width * 0.2);
   const slope = width ? slant / width : 0;
   const start = Math.min(...members.map(({event}, i) =>
-    Math.min(ys[i] - BEAM_STEM[Math.min(event.flags, 4)], sign * middleY) - slope * (xs[i] - xs[0])));
+    Math.min(ys[i] - (BEAM_STEM[Math.min(event.flags, 4)] + tremoloRoom(event)) * size, size < 1 ? Infinity : sign * middleY) - slope * (xs[i] - xs[0])));
   // Quarter spaces keep beams clear of thin slivers between staff lines.
   return {y: sign * Math.floor(start * 4) / 4, slope: sign * slope, x: xs[0], sign};
 }
 
 function drawBeams(members, {y, slope, x: from, sign}) {
-  const items = [];
+  const items = [], {size = 1} = members[0].event, half = STEM / 2 * size;
   const at = x => y + slope * (x - from);
   const bar = (level, x1, x2) => {
-    const offset = sign * level * BEAM_STEP, depth = sign * defaults.beamThickness;
+    const offset = sign * level * BEAM_STEP * size, depth = sign * defaults.beamThickness * size;
     items.push(polygon([[x1, at(x1) + offset], [x2, at(x2) + offset],
       [x2, at(x2) + offset + depth], [x1, at(x1) + offset + depth]], {role: "beam"}));
   };
@@ -171,9 +193,9 @@ function drawBeams(members, {y, slope, x: from, sign}) {
       let last = i;
       while (members[last + 1]?.event.flags > level) last++;
       const {stem, event} = members[i];
-      if (last > i) bar(level, stem - STEM / 2, members[last].stem + STEM / 2);
-      else if (stubPointsRight(event)) bar(level, stem - STEM / 2, stem + STUB);
-      else bar(level, stem - STUB, stem + STEM / 2);
+      if (last > i) bar(level, stem - half, members[last].stem + half);
+      else if (stubPointsRight(event)) bar(level, stem - half, stem + STUB * size);
+      else bar(level, stem - STUB * size, stem + half);
       i = last;
     }
   return items;
@@ -190,7 +212,7 @@ export function drawEvents(placed) {
       done.add(event.beam);
       const members = event.beam.map(member => {
         const item = byEvent.get(member);
-        return {...item, stem: item.x + item.plan.stemX};
+        return {...item, stem: item.x + item.plan.stemX * (member.size ?? 1)};
       });
       const beam = beamLine(members);
       for (const member of members)

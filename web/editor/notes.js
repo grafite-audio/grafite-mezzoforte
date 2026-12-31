@@ -7,10 +7,10 @@
 // there for its duration, and what remains becomes rests. A voice without
 // events in a measure simply rests: the first shows a whole-measure rest, the
 // second shows nothing.
-import {nextId} from "../model/document.js";
+import {GRACES, nextId} from "../model/document.js";
 import {add, compare, fraction, multiply, notated, subtract} from "../model/fraction.js";
-import {clefFinder, contentEnd, diatonic, fromDiatonic, impliedAlter, keyAlter, measureContexts, noteAtPosition, noteDurations,
-  restDurations, staffList, timeline, timeUnits, voiceFinder} from "../model/music.js";
+import {clefFinder, contentEnd, diatonic, fromDiatonic, impliedAlter, keyAlter, measureContexts, namesIn, noteAtPosition,
+  noteDurations, restDurations, soundsOf, staffList, timeline, timeUnits, voiceFinder} from "../model/music.js";
 import {applyOperations} from "../model/operations.js";
 
 const ZERO = [0, 1];
@@ -44,19 +44,26 @@ export const VOICES = [1, 2];
 export const tracksOf = document => staffList(document).flatMap(({id}) => VOICES.map(voice => ({staff: id, voice})));
 
 // Where an event is: its voice, measure and place in time. The id may also be
-// that of a note of a chord; `note` is then the note.
+// that of a note of a chord; `note` is then the note. The id of a grace note
+// finds the event it belongs to, and `grace` is then {list, value}.
 export function locate(document, id) {
   for (const voice of document.voices)
     for (let index = 0; index < voice.events.length; index++) {
       const event = voice.events[index];
-      const note = event.notes?.find(item => item.id === id) ?? null;
-      if (event.id !== id && !note) continue;
+      const list = GRACES.find(name => event[name]?.some(small => namesIn(small).includes(id)));
+      const grace = list ? {list, value: event[list].find(small => namesIn(small).includes(id))} : null;
+      const note = (grace?.value ?? event).notes?.find(item => item.id === id) ?? null;
+      if (event.id !== id && !note && !grace) continue;
       const context = contextOf(document, voice.measure);
       const items = timeline(voice.events, context.length);
-      return {voice, track: trackOf(voice), context, items, index, note, ...items[index]};
+      return {voice, track: trackOf(voice), context, items, index, note, grace, ...items[index]};
     }
   return null;
 }
+
+// The path of what an id names: an event, or one of its grace notes.
+export const soundPath = ({voice, event, grace}) =>
+  ["voices", "#" + voice.id, "events", "#" + event.id, ...grace ? [grace.list, "#" + grace.value.id] : []];
 
 // Event ids for a mix of event and note ids, without repetitions.
 export const eventIds = (document, ids) =>
@@ -81,7 +88,7 @@ function fillTuplet(draft, unit, start, end) {
 }
 
 // Slurs and ties need notes: they go when a note does.
-const noteIds = events => events.filter(event => event.notes).flatMap(event => [event.id, ...event.notes.map(note => note.id)]);
+const noteIds = events => events.filter(event => event.notes).flatMap(namesIn);
 export const removeSpans = (draft, gone) => draft.apply(...draft.document.spans.filter(span => gone.has(span.from) || gone.has(span.to))
   .map(span => ({op: "remove", path: ["spans", "#" + span.id]})));
 
@@ -249,7 +256,11 @@ export function enterEvent(document, place, dur, pitches = null, {tuplet = null,
 
 export function setDuration(document, ids, dur) {
   const draft = new Draft(document);
-  for (const id of eventIds(document, ids)) {
+  // Grace notes change only when nothing else is selected.
+  const small = [...new Map(ids.map(id => locate(document, id)).filter(found => found?.grace).map(found => [found.grace.value.id, found])).values()];
+  if (small.length && ids.every(id => locate(document, id)?.grace))
+    return small.filter(({grace}) => grace.value.dur.join() !== dur.join()).map(found => ({op: "set", path: [...soundPath(found), "dur"], value: dur}));
+  for (const id of eventIds(document, ids.filter(name => !small.some(({grace}) => namesIn(grace.value).includes(name))))) {
     // A longer earlier event may have replaced this one.
     const found = locate(draft.document, id);
     if (!found || found.event.dur?.join() === dur.join()) continue;
@@ -320,6 +331,40 @@ export function pitchAbove(document, id, step) {
   return {step, octave: Math.floor((top - letter) / 7) + 1};
 }
 
+function withoutGraces(event, wanted) {
+  const {grace, after, ...rest} = event;
+  const keep = list => (list ?? []).filter(small => !wanted.has(small.id)).map(small => ({...small, notes: small.notes.filter(note => !wanted.has(note.id))}))
+    .filter(small => small.notes.length);
+  const [before, behind] = [keep(grace), keep(after)];
+  return {...rest, ...(before.length && {grace: before}), ...(behind.length && {after: behind})};
+}
+
+// Adds a grace note before the selected notes or, with `list` "after", at the
+// end of them. It starts a step above, with a slur to the note. On a selected
+// grace note it adds another one after it. Returns the operations and new ids.
+export function addGrace(document, ids, {list = "grace", dur = [1, 8], slash = false} = {}) {
+  const draft = new Draft(document), made = [];
+  const places = new Map(ids.map(id => locate(document, id)).filter(found => found?.event.notes).map(found => [soundPath(found).join(), found]));
+  if (!places.size) throw new Error("select the note that takes the grace note");
+  for (const {voice, event, grace, items, onset, context} of places.values()) {
+    const name = grace?.list ?? list, now = event[name] ?? [];
+    const {step, octave} = fromDiatonic(diatonic((grace?.value ?? event).notes.at(-1)) + 1);
+    checkRange(diatonic({step, octave}));
+    const value = {id: draft.newId("e"), dur: grace?.value.dur ?? dur, ...(slash && !grace && {slash}),
+      notes: [{id: draft.newId("n"), step, alter: impliedAlter(items, onset, context.key, step, octave), octave}]};
+    const at = grace ? now.indexOf(grace.value) + 1 : now.length;
+    draft.apply({op: "set", path: ["voices", "#" + voice.id, "events", "#" + event.id, name], value: now.toSpliced(at, 0, value)});
+    made.push(value.id);
+    const [from, to] = name === "grace" ? [value.id, event.id] : [event.id, value.id];
+    if (!now.length) draft.apply({op: "insert", path: ["spans"], value: {id: draft.newId("x"), type: "slur", from, to}});
+    // The slur reaches the last note after the main one.
+    else if (name === "after" && at === now.length)
+      draft.apply(...draft.document.spans.filter(span => span.type === "slur" && span.from === event.id && span.to === now.at(-1).id)
+        .map(span => ({op: "set", path: ["spans", "#" + span.id, "to"], value: value.id})));
+  }
+  return {operations: draft.operations, ids: made};
+}
+
 // Turns events into rests and takes single notes out of chords. A tuplet left
 // with rests only becomes plain rests. In an overfull measure what sticks out
 // goes away. Where a staff has two voices, deleting a rest hides it.
@@ -328,12 +373,12 @@ export function deleteEvents(document, ids) {
   const wanted = new Set(ids);
   const find = voiceFinder(document);
   for (const voice of document.voices) {
-    if (!voice.events.some(event => wanted.has(event.id) || event.notes?.some(note => wanted.has(note.id)))) continue;
+    if (!voice.events.some(event => namesIn(event).some(id => wanted.has(id)))) continue;
     const context = contextOf(document, voice.measure);
     const events = voice.events.map(event => {
       const notes = wanted.has(event.id) ? [] : (event.notes ?? []).filter(note => !wanted.has(note.id));
-      if (notes.length) return notes.length === event.notes.length ? event : {...event, notes};
-      const {notes: _, articulations: __, lyrics: ___, ...rest} = event;
+      if (notes.length) return withoutGraces(notes.length === event.notes.length ? event : {...event, notes}, wanted);
+      const {notes: _, articulations, lyrics, trillLine, tremolo, grace, after, ...rest} = event;
       const hide = event.rest && VOICES.some(other => other !== voice.voice && find(voice.measure, voice.staff, other));
       return {...rest, rest: event.rest ?? true, ...(hide && {hidden: true})};
     });
@@ -347,16 +392,16 @@ export function deleteEvents(document, ids) {
 // The notes named by event ids or by their own ids.
 export function notesOf(document, ids) {
   const wanted = new Set(ids);
-  return document.voices.flatMap(voice => voice.events.flatMap(event =>
-    (event.notes ?? []).filter(note => wanted.has(event.id) || wanted.has(note.id)).map(note => ({note, voice, event,
-      path: ["voices", "#" + voice.id, "events", "#" + event.id, "notes", "#" + note.id]}))));
+  return document.voices.flatMap(voice => voice.events.flatMap(event => [["event", event], ...GRACES.flatMap(list => (event[list] ?? []).map(small => [list, small]))]
+    .flatMap(([list, sound]) => (sound.notes ?? []).filter(note => wanted.has(sound.id) || wanted.has(note.id)).map(note => ({note, voice, event,
+      path: [...soundPath({voice, event, grace: sound === event ? null : {list, value: sound}}), "notes", "#" + note.id]})))));
 }
 
 // Refuses changes that would put two notes of a chord on the same line.
 export function checkChords(document, operations) {
   const after = applyOperations(document, operations);
   for (const {events} of after.voices)
-    for (const {notes = []} of events)
+    for (const {notes = []} of events.flatMap(soundsOf))
       if (notes.length > 1 && new Set(notes.map(diatonic)).size < notes.length) throw new Error("the chord already has this note");
   return operations;
 }

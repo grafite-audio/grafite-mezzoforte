@@ -1,6 +1,8 @@
 // Breaks the music into systems and draws each one. Lengths are staff spaces
 // and each staff has its own y, from its top line.
 import font from "../../data/music-font.js";
+import {compare} from "../../model/fraction.js";
+import {soundsOf} from "../../model/music.js";
 import {glyph, group, text} from "../scene.js";
 import {textAscent, textWidth} from "../text-metrics.js";
 import {interpret} from "./interpret.js";
@@ -198,17 +200,29 @@ function drawSystem(system, staves, {ties, ...around}, width, isFirst, isLast) {
       const drawn = drawEvents(placed);
       rows[i].push(...measure.cells[i].flatMap(({clef, column}) => clef ? drawClef(clef.clef, xs[column] + clef.x, SMALL_CLEF).items : []));
       rows[i].push(...drawn);
-      const drawings = new Map(drawn.filter(item => item.id).map(item => [item.id, item]));
-      for (const item of placed)
+      // Grace notes: right before the column of their note, or before what follows.
+      const graces = placed.flatMap(({event, plan, x: at}) => {
+        if (!plan.graces) return [];
+        const from = plan.gracesFrom, next = measure.cells[i].find(cell => compare(cell.onset, event.onset) > 0);
+        const end = next ? xs[next.column] - next.left - 0.2 : x - 0.5;
+        return [...plan.graces.before.row.map(item => ({...item, x: at + from + item.x})),
+          ...plan.graces.after.row.map(item => ({...item, x: end - plan.graces.after.width + item.x}))];
+      });
+      const small = drawEvents(graces);
+      rows[i].push(...small);
+      const drawings = new Map([...drawn, ...small].filter(item => item.id).map(item => [item.id, item]));
+      for (const item of [...placed, ...graces])
         if (drawings.has(item.event.id)) events.set(item.event.id, {...item, row: i, drawing: drawings.get(item.event.id)});
       for (const voice of staff.voices) {
         const own = placed.filter(({event}) => voice.events.includes(event));
         rows[i].push(...drawTuplets(own, drawn));
       }
-      for (const {event, plan, x: at} of placed)
+      for (const {event, plan, x: at} of [...placed, ...graces]) {
+        const {size = 1} = event;
         for (const {note, x: dx} of plan.heads ?? [])
-          heads.set(note.id, {event, note, row: i, left: at + dx, right: at + dx + plan.width,
-            beyond: event.dots ? at + plan.right : at + dx + plan.width});
+          heads.set(note.id, {event, note, row: i, left: at + dx * size, right: at + (dx + plan.width) * size,
+            beyond: at + (event.dots ? plan.right : dx + plan.width) * size});
+      }
       slots.push({measure: measure.id, staff: staves[i].id, row: i, x: start, width: x - start,
         content: contentStart, status: staff.status,
         events: placed.filter(({event}) => event.id).map(({event, x: at}) => ({id: event.id, voice: event.voice, onset: event.onset, x: at})),
@@ -274,7 +288,7 @@ export function roomBetween({down}, {up}, shift = 0) {
 function surroundings(document, staves, measures) {
   const orders = new Map();
   measures.forEach((measure, i) => measure.staves.forEach((staff, row) => staff.voices.forEach(({events}) => {
-    for (const {id, onset} of events) orders.set(id, {measure: i, onset, row});
+    for (const event of events) for (const {id} of soundsOf(event)) orders.set(id, {measure: i, onset: event.onset, row});
   })));
   const rows = test => new Set(staves.map((_, row) => row).filter(test));
   return {
