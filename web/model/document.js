@@ -29,7 +29,7 @@ export function createDocument({size = "A4", landscape = false} = {}) {
   return {
     format: FORMAT,
     version: VERSION,
-    page: {width, height, margins: {top: 15, right: 15, bottom: 15, left: 15}, blankPages: 1},
+    page: {width, height, margins: {top: 20, right: 20, bottom: 20, left: 20}, blankPages: 1},
     style: {staffHeight: 7, staffDistance: 9, systemDistance: 11, headerGap: 8},
     layers: SYSTEM_LAYERS.map(id => ({id, visible: true, locked: false, export: true})),
     freeItems: [],
@@ -102,6 +102,7 @@ export function validateDocument(doc) {
         "must be between 50 and 2000 mm");
     check(Number.isInteger(page.blankPages) && page.blankPages >= 1 && page.blankPages <= 500,
       "page.blankPages", "must be an integer between 1 and 500");
+    check([undefined, true, false].includes(page.blankStaves), "page.blankStaves", "must be true or false");
     const m = page.margins;
     if (check(isObject(m), "page.margins", "must be an object")) {
       let usable = true;

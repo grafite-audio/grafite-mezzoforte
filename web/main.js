@@ -1,5 +1,5 @@
 // The Mezzoforte editor: state, commands and keyboard.
-import {createDocument, parseDocument} from "./model/document.js";
+import {parseDocument} from "./model/document.js";
 import {History} from "./model/history.js";
 import {measureContexts, soundsOf} from "./model/music.js";
 import {layoutDocument} from "./layout/layout.js";
@@ -13,13 +13,17 @@ import {DURATIONS, NoteInput} from "./editor/note-input.js";
 import {addGrace, deleteEvents, durationName, eventIds, locate} from "./editor/notes.js";
 import {moveNotes} from "./editor/move.js";
 import {clearMeasure} from "./editor/measures.js";
-import {createLayers, createProperties} from "./editor/panels.js";
+import {createHelp, createMenus} from "./editor/menus.js";
+import {createPalettes} from "./editor/palettes.js";
+import {createProperties} from "./editor/properties.js";
 import {SignWriter} from "./editor/sign-writer.js";
 import {deleteSigns, findSign, moveEnd, moveSigns, placeOfSign, toggleArticulation, toggleHairpin, toggleSlur} from "./editor/signs.js";
 import {INTERVALS, transpose} from "./editor/transpose.js";
 import {partLabel} from "./editor/parts.js";
 import {attachPointer} from "./editor/pointer.js";
 import {openTextEditor} from "./editor/text-editor.js";
+import {createStart} from "./editor/start.js";
+import {createScore} from "./editor/templates.js";
 import {PageView, SCREEN_PIXELS_PER_MM} from "./editor/view.js";
 
 const WARNINGS = {
@@ -39,7 +43,9 @@ const app = {
   selection: [],     // texts, notes or signs, never mixed
   focus: null,       // {measure, staff} chosen by a click beside the notes
   placingText: false,
-  showPage: false,   // the page tab was chosen while something is selected
+  palette: "notes",  // the group open on the left
+  tab: "selection",  // the tab open on the right
+  shown: {palette: true, properties: true},
   fullScale: SCREEN_PIXELS_PER_MM,
   get document() { return history.document; },
   get tool() { return app.input.active ? "notes" : app.placingText ? "text" : "select"; },
@@ -74,26 +80,42 @@ const app = {
   say(text) { message = text; showStatus(); },
   refresh() {
     app.drawSelection();
-    properties();
+    panels();
     showStatus();
   },
   select(ids, marks = []) {
     app.selection = ids;
     if (ids.length) app.focus = null;
-    app.showPage = false;
+    if (ids.length) app.tab = "selection";
     message = "";
     app.drawSelection(marks);
     if (app.selectionKind === "note") {
       const found = locate(app.document, ids.at(-1));
       app.input.follow(found?.grace?.value ?? found?.event);
     }
-    properties();
+    panels();
     showStatus();
   },
   focusOn(slot) {
     app.focus = slot && {measure: slot.measure, staff: slot.staff};
+    if (slot) app.tab = "selection";
     app.select([]);
   },
+  openPalette(group) {
+    app.palette = group;
+    app.show("palette", true);
+  },
+  // Shows or hides the panel on the left, "palette", or on the right, "properties".
+  show(panel, visible) {
+    app.shown[panel] = visible;
+    $(panel).hidden = !visible;
+    $(`show-${panel}`).setAttribute("aria-checked", String(visible));
+    remember();
+    app.refresh();
+  },
+  describe: () => describe(),
+  addText: role => addText(role),
+  transpose: scope => openTranspose(scope),
   drawSelection(marks = []) {
     const chosen = new Set(app.selection);
     app.view.drawOverlay([...app.view.scene.pages.map((page, i) => ({
@@ -132,7 +154,11 @@ const app = {
       {mergeKey: `${end} ${spans.join()}`}));
   },
   setTool(tool) {
-    if (tool === "notes") app.input.start();
+    if (tool === "notes" && app.input.active) return;
+    if (tool === "notes") {
+      app.input.start();
+      if (app.input.active) app.palette = "notes";
+    }
     else if (app.input.active) app.input.stop();
     app.placingText = tool === "text";
     $("pages").classList.toggle("placing", tool === "text");
@@ -169,8 +195,9 @@ app.input = new NoteInput(app);
 app.writer = new SignWriter(app);
 const hasEnds = sign => Boolean(sign && (sign.kind === "span" || sign.value.until));
 const isIssue = slot => slot.status === "incomplete" || slot.status === "overfull";
-const properties = createProperties(app, $("properties"));
-const layers = createLayers(app, $("layers"));
+const palettes = createPalettes(app, $("palette-groups"), $("palette"));
+const properties = createProperties(app, $("tabs"), $("properties-body"));
+const panels = () => { palettes(); properties(); };
 const pointer = attachPointer(app);
 
 const baseName = () => name ?? fileName(app.document);
@@ -200,8 +227,8 @@ function showStatus() {
   const extra = pages.length > app.view.scene.musicPages ? [`Page ${pages.length} stays because it has text.`] : [];
   const issue = pages.flatMap(page => page.slots).find(isIssue);
   if (issue) extra.push(`Measure ${numberOf(issue.measure)} is ${issue.status === "overfull" ? "too full" : "incomplete"}.`);
-  document.querySelector("[data-command=transpose]").disabled = !app.document.voices.length;
   $("notes").setAttribute("aria-pressed", String(app.input.active));
+  $("select").setAttribute("aria-pressed", String(app.tool === "select"));
   $("notice").textContent = [message, ...warnings.map(code => WARNINGS[code]), ...extra].filter(Boolean).join(" ");
   $("selection").textContent = describe();
 }
@@ -254,8 +281,7 @@ function changed() {
       app.document.parts.some(part => part.staves.some(({id}) => id === app.focus.staff)))) app.focus = null;
     app.input.settle();
     app.drawSelection();
-    properties();
-    layers();
+    panels();
   }
   showStatus();
   clearTimeout(recoveryTimer);
@@ -383,7 +409,7 @@ function signKey(event, key) {
 
 // The browser's own copy, cut and paste events need no permission, and also
 // come from its menus. Text fields keep their usual behaviour.
-const inField = event => Boolean(document.querySelector("dialog[open]") || event.target.closest?.("textarea, input:not([type=checkbox])"));
+const inField = event => Boolean(document.querySelector("dialog:modal") || event.target.closest?.("textarea, input:not([type=checkbox])"));
 
 function copy(event) {
   if (inField(event) || pointer.active) return;
@@ -471,9 +497,25 @@ function noteKey(event, key) {
   return true;
 }
 
+// scope: "selection" or "piece"
+function openTranspose(scope) {
+  const some = app.selectionKind === "note";
+  $("transpose-scope").options[0].disabled = !some;
+  $("transpose-scope").value = some ? scope : "piece";
+  $("transpose-keys").disabled = $("transpose-scope").value !== "piece";
+  $("transpose-dialog").showModal();
+}
+
 const commands = {
-  notes() { app.setTool(app.tool === "notes" ? "select" : "notes"); $("pages").focus({preventScroll: true}); },
-  new() { if (mayDiscard()) open(createDocument()); },
+  notes() { app.setTool("notes"); $("pages").focus({preventScroll: true}); },
+  select() { app.setTool("select"); $("pages").focus({preventScroll: true}); },
+  new: () => start(),
+  help: () => help(),
+  "toggle-palette": () => app.show("palette", !app.shown.palette),
+  "toggle-properties": () => app.show("properties", !app.shown.properties),
+  "zoom-in": () => zoomStep(1),
+  "zoom-out": () => zoomStep(-1),
+  "zoom-fit": () => app.setZoom("fit"),
   async open() {
     if (!canWriteFiles()) { $("file").click(); return; }
     try {
@@ -485,14 +527,6 @@ const commands = {
   "save-as": () => save(true),
   undo() { message = ""; history.undo(); },
   redo() { message = ""; history.redo(); },
-  transpose() {
-    const some = app.selectionKind === "note";
-    const scope = $("transpose-scope");
-    scope.options[0].disabled = !some;
-    scope.value = some ? "selection" : "piece";
-    $("transpose-keys").disabled = some;
-    $("transpose-dialog").showModal();
-  },
   export() {
     const {parts} = app.document;
     const chosen = $("export-what").value;
@@ -512,21 +546,14 @@ $("file").addEventListener("change", event => {
   event.target.value = "";   // the same file can be opened again
   if (file) openFile(file);
 });
-$("add-text").addEventListener("change", event => {
-  const role = event.target.value;
-  event.target.value = "";
-  addText(role);
-});
-$("sample").addEventListener("change", async event => {
-  const sample = event.target.value;
-  event.target.value = "";
+async function openSample(sample) {
   try {
     const response = await fetch(`samples/${sample}.mezzo`);
     if (!response.ok) throw new Error(`HTTP ${response.status}`);
     const score = parseDocument(await response.text());
     if (mayDiscard()) open(score);
   } catch (error) { fail(`Cannot open the sample: ${error.message}`); }
-});
+}
 $("zoom").addEventListener("change", event =>
   app.setZoom(event.target.value === "fit" ? "fit" : Number(event.target.value)));
 // Images are for single pages, and only PNG has a resolution.
@@ -566,9 +593,25 @@ $("transpose-dialog").addEventListener("close", event => {
   $("pages").focus({preventScroll: true});
 });
 
+// After a click in a panel the keys go back to the music. From the keyboard, the
+// focus stays where it is.
+let byPointer = false;
+addEventListener("pointerdown", () => { byPointer = true; }, true);
+addEventListener("keydown", () => { byPointer = false; }, true);
+const backToMusic = event => {
+  // A button that its own click took away leaves the focus on the body. A field
+  // that the click opened keeps it.
+  const {target} = event, used = document.activeElement;
+  if (byPointer && (used === document.body || (used.matches("button, select, [type=checkbox]") && (used.contains(target) || target.contains(used))))) $("pages").focus({preventScroll: true});
+};
+for (const id of ["palette-groups", "palette", "properties"]) {
+  $(id).addEventListener("click", event => { if (event.target.closest("button")) backToMusic(event); });
+  $(id).addEventListener("change", backToMusic);
+}
+
 const ARROWS = {ArrowLeft: [-1, 0], ArrowRight: [1, 0], ArrowUp: [0, -1], ArrowDown: [0, 1]};
 addEventListener("keydown", event => {
-  if (event.isComposing || document.querySelector("dialog[open]")) return;
+  if (event.isComposing || document.querySelector("dialog:modal")) return;
   const field = event.target.closest?.("input, select, textarea");
   const key = event.key.length === 1 ? event.key.toLowerCase() : event.key;
   if (event.ctrlKey || event.metaKey) {
@@ -620,6 +663,7 @@ addEventListener("keydown", event => {
     app.editText(findItem(app.document, id), index);
   } else if (key === "t") addText("free");
   else if (key === "n") commands.notes();
+  else if (key === "?") commands.help();
   else if (key === "j") selectNext(1);
   else if (key === "k") selectNext(-1);
   else if (key === "+" || key === "=") zoomStep(1);
@@ -642,7 +686,19 @@ addEventListener("drop", event => {
 addEventListener("pagehide", saveRecovery);
 addEventListener("beforeunload", event => { if (history.modified && !canRecover) event.preventDefault(); });
 
-open(createDocument());
+// What this browser remembers of the panels.
+function remember() {
+  try { localStorage.setItem("mezzoforte.panels", JSON.stringify(app.shown)); } catch { /* not essential */ }
+}
+const start = createStart($("start-dialog"), {create: score => { if (mayDiscard()) open(score, {saved: true}); }, open: () => commands.open(), sample: openSample});
+const help = createHelp($("help"));
+createMenus();
+open(createScore({template: "blank"}));
+try {
+  const {palette = true, properties: right = true} = JSON.parse(localStorage.getItem("mezzoforte.panels")) ?? {};
+  app.show("palette", palette);
+  app.show("properties", right);
+} catch { /* the panels stay open */ }
 preparePrinting(() => app.view.scene);
 loadFonts().catch(() => {});
 canRecover = await claimRecovery();
@@ -652,3 +708,4 @@ else if (!history.modified) {
   if (copy) open(copy.document, {fileName: copy.name, saved: false,
     notice: `Restored the changes not saved on ${copy.savedAt.toLocaleString("en-GB")}.`});
 }
+if (!history.modified) start();

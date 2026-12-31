@@ -14,39 +14,43 @@
       <img src="/grafite-logo.svg" alt="" width="44" height="44">
       <h1>GRAFITE<span>Mezzoforte</span></h1>
     </div>
-    <div class="group">
-      <button type="button" data-command="new">New</button>
-      <button type="button" data-command="open">Open…</button>
-      <button type="button" data-command="save">Save</button>
-      <button type="button" id="save-as" data-command="save-as" title="Save to another file (Ctrl/Cmd+Shift+S)">Save as…</button>
-      <input id="file" type="file" accept=".mezzo,.json,.musicxml,.xml,.mxl" hidden>
-      <select id="sample" aria-label="Open a sample">
-        <option value="" hidden>Samples</option>
-        <option value="single-staff">Single staff</option>
-        <option value="piano">Piano, two pages</option>
-        <option value="ode-to-joy">Ode to Joy</option>
-        <option value="small-study">Small Study for piano</option>
-        <option value="small-waltz">Small Waltz for piano</option>
-        <option value="twinkle">Twinkle, a song with chords</option>
-        <option value="print-check">Print check</option>
-      </select>
+    <div class="menu">
+      <button type="button">File</button>
+      <div class="items" hidden>
+        <button type="button" data-command="new">New…</button>
+        <button type="button" data-command="open">Open…<kbd>Ctrl/Cmd O</kbd></button>
+        <hr>
+        <button type="button" data-command="save">Save<kbd>Ctrl/Cmd S</kbd></button>
+        <button type="button" id="save-as" data-command="save-as">Save as…<kbd>Shift</kbd></button>
+        <hr>
+        <button type="button" data-command="export">Export…</button>
+        <button type="button" data-command="print">Print…<kbd>Ctrl/Cmd P</kbd></button>
+      </div>
     </div>
+    <input id="file" type="file" accept=".mezzo,.json,.musicxml,.xml,.mxl" hidden>
     <div class="group">
-      <button type="button" id="undo" data-command="undo">Undo</button>
-      <button type="button" id="redo" data-command="redo">Redo</button>
+      <button type="button" class="symbol" id="undo" data-command="undo" aria-label="Undo"><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M6.5 3 3 6.5 6.5 10M3.5 6.5H9a3.5 3.5 0 0 1 0 7H6"/></svg></button>
+      <button type="button" class="symbol" id="redo" data-command="redo" aria-label="Redo"><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M9.5 3 13 6.5 9.5 10M12.5 6.5H7a3.5 3.5 0 0 0 0 7h3"/></svg></button>
     </div>
-    <div class="group">
-      <button type="button" id="notes" data-command="notes" aria-pressed="false" title="Write notes (N)">Notes</button>
-      <select id="add-text" aria-label="Add text">
-        <option value="" hidden>Add text</option>
-        <option value="title">Title</option>
-        <option value="subtitle">Subtitle</option>
-        <option value="composer">Composer</option>
-        <option value="lyricist">Lyricist</option>
-        <option value="copyright">Copyright</option>
-        <option value="free">Free text (T)</option>
-      </select>
-      <button type="button" data-command="transpose">Transpose…</button>
+    <div class="group joined" role="group" aria-label="Mode">
+      <button type="button" id="select" data-command="select" aria-pressed="true" title="Select and change (Esc)"><svg viewBox="0 0 16 16" aria-hidden="true"><path class="solid" d="M4 2v11l3-2.8 1.8 3.8 1.9-.9L8.9 9.4H13z"/></svg>Select</button>
+      <button type="button" id="notes" data-command="notes" aria-pressed="false" title="Write notes (N)"><svg viewBox="0 0 16 16" aria-hidden="true"><path d="m3 13 .7-3L11 2.7l2.3 2.3L6 12.3z"/></svg>Write</button>
+    </div>
+    <div class="group joined" role="group" aria-label="Playing and recording">
+      <button type="button" class="symbol" disabled aria-label="Back to the start" title="Not available yet"><svg viewBox="0 0 16 16" aria-hidden="true"><path class="solid" d="M4 3h1.5v10H4zM13 3v10L6 8z"/></svg></button>
+      <button type="button" class="symbol" disabled aria-label="Play" title="Playing is not available yet"><svg viewBox="0 0 16 16" aria-hidden="true"><path class="solid" d="M4.5 2.5v11L13 8z"/></svg></button>
+      <button type="button" class="symbol" disabled aria-label="Record" title="Recording from a MIDI instrument is not available yet"><svg viewBox="0 0 16 16" aria-hidden="true"><circle class="solid" cx="8" cy="8" r="4.5"/></svg></button>
+    </div>
+    <div class="menu">
+      <button type="button">View</button>
+      <div class="items" hidden>
+        <button type="button" id="show-palette" data-command="toggle-palette" role="menuitemcheckbox" aria-checked="true">Palettes, on the left</button>
+        <button type="button" id="show-properties" data-command="toggle-properties" role="menuitemcheckbox" aria-checked="true">Properties, on the right</button>
+        <hr>
+        <button type="button" data-command="zoom-in">Zoom in<kbd>+</kbd></button>
+        <button type="button" data-command="zoom-out">Zoom out<kbd>−</kbd></button>
+        <button type="button" data-command="zoom-fit">Fit width</button>
+      </div>
     </div>
     <div class="group">
       <select id="zoom" aria-label="Zoom">
@@ -59,95 +63,16 @@
         <option value="4">400%</option>
       </select>
     </div>
-    <div class="group">
-      <button type="button" data-command="export">Export…</button>
-      <button type="button" data-command="print">Print…</button>
-    </div>
+    <button type="button" class="symbol" data-command="help" aria-label="Help" title="Help (?)">?</button>
     <span id="file-name"></span>
   </header>
   <div class="workspace">
+    <div id="palette-groups" aria-label="Palettes" aria-orientation="vertical"></div>
+    <aside id="palette" aria-label="Palette"></aside>
     <main id="pages" aria-label="Score pages" tabindex="0"></main>
-    <aside aria-label="Properties and layers">
-      <div id="properties"></div>
-      <section id="layers"></section>
-      <details>
-        <summary>Writing notes</summary>
-        <dl>
-          <dt>N</dt><dd>Start or stop writing</dd>
-          <dt>A–G</dt><dd>Write a note at the insertion point</dd>
-          <dt>0</dt><dd>Write a rest</dd>
-          <dt>1–7</dt><dd>Duration, from 64th to whole; 5 is a quarter</dd>
-          <dt>.</dt><dd>Dotted</dd>
-          <dt>↑, ↓</dt><dd>Move the last note; with Shift, an octave</dd>
-          <dt>+, −</dt><dd>Raise or lower it by a semitone</dd>
-          <dt>Shift + A–G, Shift + click</dt><dd>Add a note to the chord</dd>
-          <dt>T</dt><dd>Tie the last note to a new one</dd>
-          <dt>U</dt><dd>Write triplets, or stop</dd>
-          <dt>←, →</dt><dd>Move the insertion point</dd>
-          <dt>Alt + ↑, ↓</dt><dd>Change staff</dd>
-          <dt>V</dt><dd>Change between voice 1 and voice 2</dd>
-          <dt>Backspace</dt><dd>Take back the last note</dd>
-          <dt>S</dt><dd>Start a slur at the last note; again, end it</dd>
-          <dt>Click</dt><dd>Write a note at that height</dd>
-          <dt>Ctrl/Cmd + V</dt><dd>Paste at the insertion point</dd>
-          <dt>Outside writing</dt><dd>The same keys change selected notes; drag a note to change its pitch. Click a head of a chord to select that note alone</dd>
-        </dl>
-      </details>
-      <details>
-        <summary>Copying and moving notes</summary>
-        <dl>
-          <dt>Ctrl/Cmd + C, X</dt><dd>Copy or cut the selected notes with their signs, or the measure chosen by a click</dd>
-          <dt>Ctrl/Cmd + V</dt><dd>Paste from the selected note or measure on, in place of what is there</dd>
-          <dt>V</dt><dd>Move the selected notes to the other voice</dd>
-          <dt>Alt + ↑, ↓</dt><dd>Move them to the staff above or below, at the same pitch</dd>
-          <dt>Transpose…</dt><dd>Move the selected notes, or the whole piece, by an interval</dd>
-        </dl>
-      </details>
-      <details>
-        <summary>Signs and words</summary>
-        <dl>
-          <dt>Shift + S, N, V, O</dt><dd>Staccato, tenuto, accent, marcato on the selected notes</dd>
-          <dt>Shift + T</dt><dd>Trill; the panel has the other ornaments, trill lines and tremolos</dd>
-          <dt>/</dt><dd>Grace note before the selected one; ↑ and ↓ give it its pitch, / adds another after it</dd>
-          <dt>S</dt><dd>Slur from the first selected note to the last, or from one note to the next; again, remove it</dd>
-          <dt>&lt;, &gt;</dt><dd>Hairpin under the selected notes</dd>
-          <dt>L</dt><dd>Lyrics: Space goes to the next note, - divides a word, _ holds a syllable, ↑ and ↓ change verse. Pasting a text with hyphens fills one note for each syllable</dd>
-          <dt>H</dt><dd>Chord symbols: Space goes to the next note</dd>
-          <dt>Click, drag, arrows</dt><dd>Select a sign and move it; Reset position puts it back</dd>
-          <dt>Alt + ←, →</dt><dd>Move the end of a slur or hairpin; with Shift, its start</dd>
-          <dt>Double click, Enter</dt><dd>Edit the words of a sign</dd>
-          <dt>Delete</dt><dd>Delete the selected sign</dd>
-        </dl>
-      </details>
-      <details>
-        <summary>Measures and form</summary>
-        <dl>
-          <dt>Click beside the notes</dt><dd>Choose a measure; its settings are in the side panel</dd>
-          <dt>Time signature</dt><dd>The music flows into the new measures, up to the next signature</dd>
-          <dt>Clef from here on</dt><dd>Changes the clef at the selected note, or at the start of the measure. The clef that held before takes the change away</dd>
-          <dt>Repeats</dt><dd>Mark the measure where a repeat starts and the one where it ends</dd>
-          <dt>Ending</dt><dd>Select notes in all its measures, then write its number</dd>
-          <dt>After this measure</dt><dd>Force a new system or page; a blue sign shows it, only on screen</dd>
-        </dl>
-      </details>
-      <details>
-        <summary>Page and texts</summary>
-        <dl>
-          <dt>Drag</dt><dd>Move; Alt turns snapping off</dd>
-          <dt>Shift + click</dt><dd>Add to the selection</dd>
-          <dt>Double click, Enter</dt><dd>Edit the text</dd>
-          <dt>Ctrl/Cmd + Enter</dt><dd>Finish editing; Esc cancels</dd>
-          <dt>Arrows</dt><dd>Move 0.5 mm, with Shift 5 mm</dd>
-          <dt>T</dt><dd>Place free text</dd>
-          <dt>J, K</dt><dd>Next, previous text</dd>
-          <dt>Delete</dt><dd>Delete the selection</dd>
-          <dt>+, −, 0</dt><dd>Zoom in, out, 100%</dd>
-          <dt>Ctrl/Cmd + wheel</dt><dd>Zoom at the pointer</dd>
-          <dt>Ctrl/Cmd + A, Z, Shift + Z</dt><dd>Select all, undo, redo</dd>
-          <dt>Ctrl/Cmd + O, S, P</dt><dd>Open, save, print; Shift + S saves to another file</dd>
-          <dt>Open, or drop a file</dt><dd>Mezzoforte scores and MusicXML (.musicxml, .xml, .mxl)</dd>
-        </dl>
-      </details>
+    <aside id="properties" aria-label="Properties">
+      <div id="tabs" class="tabs" aria-label="Properties"></div>
+      <div id="properties-body" role="tabpanel"></div>
     </aside>
   </div>
   <footer class="statusbar">
@@ -155,6 +80,133 @@
     <span id="notice" role="status"></span>
     <span id="selection" aria-live="polite"></span>
   </footer>
+  <dialog id="start-dialog" aria-labelledby="start-heading">
+    <form method="dialog">
+      <h2 id="start-heading">New score</h2>
+      <div id="start-templates" role="group" aria-label="Template"></div>
+      <div class="fields">
+        <label class="field"><span>Title</span><input id="start-title-text" type="text" maxlength="200" autofocus></label>
+        <label class="field"><span>Composer</span><input id="start-composer" type="text" maxlength="200"></label>
+        <label class="field"><span>Key signature</span><select id="start-key"></select></label>
+        <label class="field"><span>Time signature</span><select id="start-time"></select></label>
+        <label class="field"><span>Measures</span><input id="start-measures" type="number" min="1" max="500" step="1" value="8"></label>
+        <label class="field"><span>Page size</span><select id="start-size"><option>A4</option><option>A3</option><option>A5</option><option>Letter</option></select></label>
+      </div>
+      <div class="actions">
+        <button type="button" id="start-open">Open a file…</button>
+        <select id="start-sample" aria-label="Open an example">
+          <option value="" hidden>Examples</option>
+          <option value="ode-to-joy">Ode to Joy</option>
+          <option value="small-study">Small Study for piano</option>
+          <option value="small-waltz">Small Waltz for piano</option>
+          <option value="twinkle">Twinkle, a song with chords</option>
+          <option value="print-check">Print check</option>
+        </select>
+        <span class="gap"></span>
+        <button type="button" id="start-cancel">Cancel</button>
+        <button type="submit" id="start-create" value="create" class="primary">Create</button>
+      </div>
+    </form>
+  </dialog>
+  <dialog id="help" aria-labelledby="help-title">
+    <header>
+      <h2 id="help-title">Help</h2>
+      <button type="button" id="help-close" aria-label="Close">×</button>
+    </header>
+    <input type="search" placeholder="Search" aria-label="Search the help" autofocus>
+    <nav aria-label="Topics"></nav>
+    <div class="topics">
+      <section data-title="Window">
+        <h3>Window</h3>
+        <dl>
+          <div><dt>Left</dt><dd>What you can write, in four palettes: Notes, Signs, Text, Measures. Click the open palette again to close it</dd></div>
+          <div><dt>Right</dt><dd>What you can change: the selection, the score, the page, the layers. The Selection tab opens when you select something</dd></div>
+          <div><dt>Select, Write</dt><dd>Esc goes to Select, N to Write. A click on a duration starts writing too, if nothing is selected</dd></div>
+          <div><dt>View</dt><dd>Shows or hides the panels and changes the zoom</dd></div>
+          <div><dt>?</dt><dd>Opens and closes this window. It can stay open while you write, and its title bar moves it</dd></div>
+        </dl>
+      </section>
+      <section data-title="Writing">
+        <h3>Writing</h3>
+        <dl>
+          <div><dt>N</dt><dd>Write, or go back to Select. The two buttons of the top bar do the same</dd></div>
+          <div><dt>A–G</dt><dd>Write a note at the insertion point</dd></div>
+          <div><dt>0</dt><dd>Write a rest</dd></div>
+          <div><dt>1–7</dt><dd>Duration, from 64th to whole; 5 is a quarter</dd></div>
+          <div><dt>.</dt><dd>Dotted</dd></div>
+          <div><dt>↑, ↓</dt><dd>Move the last note; with Shift, an octave</dd></div>
+          <div><dt>+, −</dt><dd>Raise or lower it by a semitone</dd></div>
+          <div><dt>Shift + A–G, Shift + click</dt><dd>Add a note to the chord</dd></div>
+          <div><dt>T</dt><dd>Tie the last note to a new one</dd></div>
+          <div><dt>U</dt><dd>Write triplets, or stop</dd></div>
+          <div><dt>←, →</dt><dd>Move the insertion point</dd></div>
+          <div><dt>Alt + ↑, ↓</dt><dd>Change staff</dd></div>
+          <div><dt>V</dt><dd>Change between voice 1 and voice 2</dd></div>
+          <div><dt>Backspace</dt><dd>Take back the last note</dd></div>
+          <div><dt>S</dt><dd>Start a slur at the last note; again, end it</dd></div>
+          <div><dt>Click</dt><dd>Write a note at that height</dd></div>
+          <div><dt>Ctrl/Cmd + V</dt><dd>Paste at the insertion point</dd></div>
+          <div><dt>Outside writing</dt><dd>The same keys change selected notes; drag a note to change its pitch. Click a head of a chord to select that note alone</dd></div>
+        </dl>
+      </section>
+      <section data-title="Copying">
+        <h3>Copying</h3>
+        <dl>
+          <div><dt>Ctrl/Cmd + C, X</dt><dd>Copy or cut the selected notes with their signs, or the measure chosen by a click</dd></div>
+          <div><dt>Ctrl/Cmd + V</dt><dd>Paste from the selected note or measure on, in place of what is there</dd></div>
+          <div><dt>V</dt><dd>Move the selected notes to the other voice</dd></div>
+          <div><dt>Alt + ↑, ↓</dt><dd>Move them to the staff above or below, at the same pitch</dd></div>
+          <div><dt>Transpose…</dt><dd>In the Selection tab for the selected notes, in the Score tab for the whole piece</dd></div>
+        </dl>
+      </section>
+      <section data-title="Signs">
+        <h3>Signs</h3>
+        <dl>
+          <div><dt>Shift + S, N, V, O</dt><dd>Staccato, tenuto, accent, marcato on the selected notes</dd></div>
+          <div><dt>Shift + T</dt><dd>Trill; the Signs palette has the other ornaments, trill lines and tremolos</dd></div>
+          <div><dt>/</dt><dd>Grace note before the selected one; ↑ and ↓ give it its pitch, / adds another after it</dd></div>
+          <div><dt>S</dt><dd>Slur from the first selected note to the last, or from one note to the next; again, remove it</dd></div>
+          <div><dt>&lt;, &gt;</dt><dd>Hairpin under the selected notes</dd></div>
+          <div><dt>L</dt><dd>Lyrics: Space goes to the next note, - divides a word, _ holds a syllable, ↑ and ↓ change verse. Pasting a text with hyphens fills one note for each syllable</dd></div>
+          <div><dt>H</dt><dd>Chord symbols: Space goes to the next note</dd></div>
+          <div><dt>Click, drag, arrows</dt><dd>Select a sign and move it; Reset position puts it back</dd></div>
+          <div><dt>Alt + ←, →</dt><dd>Move the end of a slur or hairpin; with Shift, its start</dd></div>
+          <div><dt>Double click, Enter</dt><dd>Edit the words of a sign</dd></div>
+          <div><dt>Delete</dt><dd>Delete the selected sign</dd></div>
+        </dl>
+      </section>
+      <section data-title="Measures">
+        <h3>Measures</h3>
+        <dl>
+          <div><dt>Click beside the notes</dt><dd>Choose a measure; its settings are in the Measures palette</dd></div>
+          <div><dt>Time signature</dt><dd>The music flows into the new measures, up to the next signature</dd></div>
+          <div><dt>Clef from here on</dt><dd>Changes the clef at the selected note, or at the start of the measure. The clef that held before takes the change away</dd></div>
+          <div><dt>Repeats</dt><dd>Mark the measure where a repeat starts and the one where it ends</dd></div>
+          <div><dt>Ending</dt><dd>Select notes in all its measures, then write its number</dd></div>
+          <div><dt>After this measure</dt><dd>Force a new system or page; a blue sign shows it, only on screen</dd></div>
+        </dl>
+      </section>
+      <section data-title="Page and texts">
+        <h3>Page and texts</h3>
+        <dl>
+          <div><dt>Drag</dt><dd>Move; Alt turns snapping off</dd></div>
+          <div><dt>Shift + click</dt><dd>Add to the selection</dd></div>
+          <div><dt>Double click, Enter</dt><dd>Edit the text</dd></div>
+          <div><dt>Ctrl/Cmd + Enter</dt><dd>Finish editing; Esc cancels</dd></div>
+          <div><dt>Arrows</dt><dd>Move 0.5 mm, with Shift 5 mm</dd></div>
+          <div><dt>T</dt><dd>Place free text</dd></div>
+          <div><dt>J, K</dt><dd>Next, previous text</dd></div>
+          <div><dt>Delete</dt><dd>Delete the selection</dd></div>
+          <div><dt>+, −, 0</dt><dd>Zoom in, out, 100%</dd></div>
+          <div><dt>Ctrl/Cmd + wheel</dt><dd>Zoom at the pointer</dd></div>
+          <div><dt>Ctrl/Cmd + A, Z, Shift + Z</dt><dd>Select all, undo, redo</dd></div>
+          <div><dt>Ctrl/Cmd + O, S, P</dt><dd>Open, save, print; Shift + S saves to another file</dd></div>
+          <div><dt>Open, or drop a file</dt><dd>Mezzoforte scores and MusicXML (.musicxml, .xml, .mxl)</dd></div>
+        </dl>
+      </section>
+      <p id="help-none" class="hint" hidden>Nothing found.</p>
+    </div>
+  </dialog>
   <dialog id="transpose-dialog" aria-labelledby="transpose-title">
     <form method="dialog">
       <h2 id="transpose-title">Transpose</h2>

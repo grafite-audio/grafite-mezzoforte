@@ -95,7 +95,7 @@ a 30 mm header leaves 237 mm for music:
 | One staff | 7 mm | 11 mm | 13 |
 | Piano, staves 9 mm apart | 23 mm | 13 mm | 6 |
 
-A document without measures is manuscript paper: empty systems fill
+A document without measures is manuscript paper, or a white page: empty systems fill
 `blankPages` pages.
 
 ### Layers
@@ -261,7 +261,28 @@ The rest of `web/editor` connects them to the page.
 - **Text cannot be lost off the page.** At least 5 mm of it stays inside.
 - **Changing an anchor keeps the text in place**, so the offset is recomputed.
 - **Pages that did not change keep their elements**, which limits redrawing.
-- **Panels refresh in place**, so the keyboard focus survives each change.
+- **Panels refresh in place**, so the keyboard focus survives each change. After a click
+  with the mouse, instead, the focus goes back to the music and the keys go on.
+
+### The window
+
+One rule decides where a command goes: **the left inserts, the right changes, the top
+holds the document, the mode and the view.**
+
+- **Palettes** (`palettes.js`), left: notes, signs, text, measures. They act on the selected
+  notes or, while writing, on the last one. A palette stays where the user left it, with two
+  exceptions: writing opens the notes, and a click beside the notes opens the measures.
+- **Tabs** (`properties.js`), right: selection, score, page, layers. Selecting something
+  opens the first one. Its name never changes, and with nothing selected it says what to do.
+- **Modes** are two buttons that always show which one is on. A click on a duration with
+  nothing selected starts writing.
+- **Playing and recording** have their place in the top bar, switched off for now.
+- **The help** is a window without a lock on the rest, so it can stay open while writing.
+- **Templates** (`templates.js`) are functions that build a score, not files, so the choices
+  of the window go into all of them. A white page is a score without measures and without
+  empty staves: the first note adds both.
+
+Both panels can be closed, and the browser remembers it.
 
 | Gesture | Effect |
 | --- | --- |

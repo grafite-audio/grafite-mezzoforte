@@ -10,7 +10,7 @@ prototype; from phase 2 the editor writes real music.
 | 2 One voice | Write and print a melody | Done in Chrome |
 | 3 More voices and signs | Complete piano page | Done in Chrome |
 | 4 Refinement and exchange | MusicXML, direct PDF, better breaks | Done in Chrome |
-| 5 MIDI | From a performance to a score | |
+| 5 Window, views, MIDI | An editor that is comfortable to use, and reads MIDI | Block 1 done |
 
 ## Phase 0: foundations
 
@@ -123,7 +123,7 @@ Known limits:
 - No segno, coda, D.C. or D.S. as signs: write them as words.
 - Breaks look at systems only. Pages are still filled one after the other.
 - Endings are drawn once, over the first staff.
-- Clef changes are made from the side panel; they cannot be dragged.
+- Clef changes are made from the Measures palette; they cannot be dragged.
 - Copying notes does not copy clefs, repeats or breaks.
 
 Block 3, exchange, done in Chrome:
@@ -168,19 +168,41 @@ Known limits:
   before a rest.
 - Voices after the second are still not drawn.
 
-## Phase 5: MIDI
+## Phase 5: window, views and MIDI
 
-Quantisation is left to GRAFITE. Mezzoforte reads music that already fits a grid, from
-a file or, with the same code, from a stream of GRAFITE.
+Block 1, the window, done in Chrome:
 
-- [ ] MIDI file import
-- [ ] Separation of hands and voices, choice of accidentals
-- [ ] Recording from a keyboard with a metronome
+- [x] Palettes on the left for what can be written, tabs on the right for what can be changed
+- [x] Select and Write always in sight; durations from the longest
+- [x] Help in a window of its own, with a search
+- [x] A window for new scores: templates, key, time, title
+- [x] White page at the start; margins of 20 mm in new scores
+- [x] Place kept for playing and recording
+
+Known limits:
+
+- Templates are fixed. Users cannot add their own.
+- The instruments can be chosen only before the first note.
+
+Block 2, views:
+
+- [ ] Pages one under the other, side by side, or two at a time
+- [ ] Full screen for playing, with pages turned by a click or the arrows
+
+Block 3, MIDI. Quantisation is left to GRAFITE. Mezzoforte reads music that already fits a
+grid, from a file or, with the same code, from a stream of GRAFITE.
+
+- [ ] MIDI files from **Open…**, with a choice of tracks, staves and hands
+- [ ] Notes from a MIDI keyboard, one step at a time, without quantisation
+
+Later:
+
+- [ ] Recording in real time, when the quantisation of GRAFITE is ready
 - [ ] Score playback through `grafited`
 
 **Exit check:** a MIDI file written from one of the samples comes back with its notes,
 durations and staves. Playback needs the musical transport that the GRAFITE core does
-not have yet; import does not.
+not have yet; import and step entry do not.
 
 ## Risks
 

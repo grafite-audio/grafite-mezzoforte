@@ -48,10 +48,10 @@ test("header text pushes the music down, free text does not", () => {
     document.freeItems = [textItem("t1", {anchor: {h: "center", v: "margin-top", dx: 0, dy: 20}, ...changes})];
     return layerOf(layoutDocument(document).pages[0], "staves").items[0].box[1];
   };
-  assert.equal(firstStaff({role: "free"}), 15);
+  assert.equal(firstStaff({role: "free"}), 20);
   assert.ok(firstStaff({role: "title"}) > 40);
-  assert.equal(firstStaff({role: "title", text: "  "}), 15);
-  assert.equal(firstStaff({role: "title", page: 2}), 15);
+  assert.equal(firstStaff({role: "title", text: "  "}), 20);
+  assert.equal(firstStaff({role: "title", page: 2}), 20);
 });
 
 test("items can repeat on every page", () => {

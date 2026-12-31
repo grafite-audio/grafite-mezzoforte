@@ -197,7 +197,7 @@ test("every system but a short last one reaches the margin", () => {
   const ends = new Map();
   for (const {box: [x, y, w], page} of slots) ends.set(`${page} ${y}`, Math.max(ends.get(`${page} ${y}`) ?? 0, x + w));
   // The slot ends at the left edge of a single barline, 0.28 mm wide.
-  for (const end of [...ends.values()].slice(0, -1)) assert.ok(Math.abs(end + 0.28 - 195) < 0.002, String(end));
+  for (const end of [...ends.values()].slice(0, -1)) assert.ok(Math.abs(end + 0.28 - 190) < 0.002, String(end));
 });
 
 test("events that start together line up across staves", () => {

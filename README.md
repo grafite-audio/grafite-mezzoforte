@@ -24,9 +24,22 @@ it. `--port` changes the port and `--no-open` leaves the browser closed.
 Opening `web/index.html` directly from disk does not work, because browsers do
 not load JavaScript modules that way.
 
+## Find your way
+
+- **At the start**, choose a template, a file or an example. **File > New…** opens the
+  same window.
+- **On the left** is what you can write, in four palettes: notes, signs, text, measures.
+  Click the open palette again to close it.
+- **On the right** is what you can change, in four tabs: the selection, the score with its
+  instruments and staves, the page, the layers.
+- **Select** and **Write** are the two modes. **Esc** goes to the first, **N** to the second.
+- **?** opens the help, with a search. It can stay open while you work.
+
+The buttons to play and record are only a place kept free: they do nothing yet.
+
 ## Write a melody
 
-1. Press **N**, or the **Notes** button. Empty paper gets four measures; more
+1. Press **N**, or the **Write** button. A blank page gets four measures; more
    are added as you write.
 2. Choose a duration with the digits: **5** is a quarter, **4** an eighth,
    **6** a half. **.** adds a dot.
@@ -37,14 +50,13 @@ not load JavaScript modules that way.
 6. **T** ties the last note to a new one of the chosen duration. A note too long
    for its measure continues in the next one by itself.
 7. **U** starts and stops triplets. The first note you write sets their value.
-   Other tuplets are in the side panel.
+   Other tuplets are in the Notes palette.
 8. **V** changes between the two voices of the staff. The insertion point of the
    second voice is green, and stops at every beat of the first one.
 9. Press **N** or **Esc** to stop.
 
 The same keys change notes selected with a click. Click a measure beside its
-notes to change its time, key, clef or barline. The **Page** tab of the side panel
-holds the settings of the page at any time.
+notes to change its time, key, clef or barline in the Measures palette.
 
 ## Copy, move and transpose
 
@@ -55,12 +67,13 @@ holds the settings of the page at any time.
 - **V** moves the selected notes to the other voice, **Alt+↑** and **Alt+↓** to the
   staff above or below. They go where there are rests, or join notes of the same
   length. Otherwise nothing changes, and the status line says why.
-- **Transpose…** moves the selected notes, or the whole piece with its key
+- **Transpose…** moves the selected notes, from the **Selection** tab, or the whole piece
+  from the **Score** tab, with its key
   signatures, by an interval. Chord symbols follow.
 
 ## Shape the piece
 
-Click a measure beside its notes, or select notes in it. The side panel then has:
+Click a measure beside its notes, or select notes in it. The Measures palette then has:
 
 - **Time signature**: the music flows into the new measures, up to the next
   signature. If a tuplet would be cut, the notes stay in their measures.
@@ -72,13 +85,13 @@ Click a measure beside its notes, or select notes in it. The side panel then has
 
 ## Add signs
 
-Select one or more notes, then use the **Signs** buttons of the side panel or
+Select one or more notes, then use the Signs and Text palettes or
 these keys:
 
 - **S** draws a slur from the first selected note to the last. While writing, it
   starts a slur at the last note and, pressed again, ends it there.
 - **Shift** with **S**, **N**, **V** or **O** adds staccato, tenuto, accent or marcato,
-  with **T** a trill. The panel has the other ornaments, trill lines and tremolos.
+  with **T** a trill. The Signs palette has the other ornaments, trill lines and tremolos.
 - **/** adds a grace note before the selected one, with its slur. **↑** and **↓** then give
   it its pitch, the digits its duration, and **/** adds another after it.
 - **<** and **>** draw a hairpin under the selected notes; one long note is enough. Its ends
@@ -90,7 +103,7 @@ these keys:
 
 Every sign finds its own place. Click a slur, a hairpin or a mark to select it,
 then drag it or use the arrows; **Reset position** puts it back. Tempo marks are
-among the settings of a measure, instrument names in the **Page** tab.
+in the Text palette, instrument names in the **Score** tab.
 **Alt+←** and **Alt+→** move the end of a selected slur or hairpin; with Shift, its
 start.
 
@@ -102,7 +115,7 @@ start.
 - **Export…** writes PDF, SVG, PNG, MusicXML or a Mezzoforte file, of the full score,
   of one part or of every part. A part is a separate score: later changes to the
   full score do not reach it, so export it again. In parts, empty measures are joined in
-  one rest; the **Page** tab has the same option for any score.
+  one rest; the **Score** tab has the same option for any score.
 - **Open…** also reads MusicXML: `.musicxml`, `.xml` and `.mxl`. The status line says
   what had to be left out, such as pedal signs. MuseScore is the reference for the
   exchange.
@@ -137,7 +150,7 @@ ignores, and read the report:
 node tools/check_corpus.mjs
 ```
 
-To check another browser by hand, open the sample **Print check**, choose
+To check another browser by hand, open the example **Print check**, choose
 **Print…** and measure the result: the block of staves must be exactly
 100 × 100 mm.
 
@@ -151,7 +164,7 @@ To check another browser by hand, open the sample **Print check**, choose
 | `web/layout/music/` | Voices, beams, stems, spacing, systems, signs |
 | `web/render/` | From scene to SVG, PNG and PDF |
 | `web/exchange/` | MusicXML, read and written; no browser access |
-| `web/editor/` | Commands, selection, panels, files |
+| `web/editor/` | Commands, templates, palettes and tabs, files |
 | `web/main.js` | Editor state and keyboard |
 | `web/data/`, `web/fonts/` | Generated font data and font files |
 | `web/samples/` | Sample documents |

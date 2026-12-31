@@ -46,7 +46,8 @@ A `.mezzo` file is UTF-8 JSON. `web/model/document.js` validates it;
 | --- | --- |
 | `page.width`, `page.height` | 50 to 2000 mm, orientation already applied |
 | `page.margins` | Must leave at least 20 × 20 mm |
-| `page.blankPages` | Pages of empty systems when there are no measures |
+| `page.blankPages` | Pages when there are no measures |
+| `page.blankStaves` | Optional: `false` leaves those pages white instead of filling them with empty systems |
 | `style.staffHeight` | Height of a five-line staff |
 | `style.staffDistance` | Gap between the staves of a system |
 | `style.systemDistance` | Minimum gap between systems |

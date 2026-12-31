@@ -128,9 +128,10 @@ export function layoutDocument(document) {
     musicPages = placed.length;
     systemsOf = number => (placed[number - 1] ?? []).map(item => drawMusic(document, item, left));
   } else {
-    // Without measures the document is manuscript paper.
+    // Without measures the document is manuscript paper, or a white page.
     musicPages = page.blankPages;
     systemsOf = number => {
+      if (page.blankStaves === false) return [];
       const tops = systemTops(firstTop(document, number), page.height - margins.bottom,
         systemHeight(document), style.systemDistance);
       if (!tops.length) warnings.add("system-too-tall");

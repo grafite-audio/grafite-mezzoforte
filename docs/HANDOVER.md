@@ -1,7 +1,7 @@
 # Handover
 
 Where development stopped, and what someone needs to start again without the
-conversations that led here. State of 31 December 2026, version 0.10.0. Update this
+conversations that led here. State of 31 December 2026, version 0.11.0. Update this
 file at the end of every block of work.
 
 ## Where things stand
@@ -13,10 +13,10 @@ repeats, endings, clef changes, warnings at the end of a system, music that flow
 into new measures, breaks over the whole piece. Block 3, `phase-4-exchange`: MusicXML,
 PDF, SVG, parts, saving over the opened file. A review of version 0.9.0 with 654 real
 scores followed on `phase-4-review`: quick note entry in long scores, pages that are
-better filled, hairpins tied to time, grace notes, ornaments, joined rests. Nothing is half finished: the tests
-pass and the documents match the code. The owner is reviewing the editor, the placing
-of all the graphic elements included: his remarks come first, then phase 5 of the
-[implementation plan](IMPLEMENTATION-PLAN.md).
+better filled, hairpins tied to time, grace notes, ornaments, joined rests. Then, on
+`phase-5-window`, the owner's remarks on the window: palettes, tabs, modes, help, templates. Nothing is half finished: the tests
+pass and the documents match the code. Next come the ways to see the pages and MIDI, blocks 2 and 3 of phase 5
+of the [implementation plan](IMPLEMENTATION-PLAN.md). The owner is still collecting remarks.
 
 Read in this order: this file, the [design](DESIGN.md), the plan, then the
 [file format](FILE-FORMAT.md) when the document changes.
@@ -37,8 +37,11 @@ Read in this order: this file, the [design](DESIGN.md), the plan, then the
 - The licence is the LGPL 2.1, the same as GRAFITE.
 - Chrome on macOS is the reference browser. The owner will check Firefox, on
   macOS and Linux, later. Safari is not planned for now.
-- MIDI comes last, in phase 5: importing files only. Quantisation belongs to GRAFITE,
-  whose quantised streams could use the same import.
+- MIDI: Mezzoforte reads files, and takes notes from a keyboard one step at a time, with the
+  duration chosen on screen, as MuseScore does. Quantisation belongs to GRAFITE: when it
+  is ready there, its streams will use the same import.
+- The computer comes first. Tablets, and a program without a browser, may come later.
+- In the window, the left inserts and the right changes. See the design.
 - Work goes on in blocks. Each ends with tests, updated documents and a short
   report with the known limits and a proposal for the next block. The owner tries
   it and gives the go-ahead.
@@ -49,7 +52,7 @@ Read in this order: this file, the [design](DESIGN.md), the plan, then the
   the server. Development tools may need more.
 - `web/model`, `web/layout`, `web/exchange`, `web/render/svg.js`, `pdf.js` and the commands in `web/editor`
   (`commands.js`, `notes.js`, `signs.js`, `clipboard.js`, `measures.js`,
-  `move.js`, `transpose.js`,
+  `move.js`, `transpose.js`, `templates.js`,
   `geometry.js`) never touch the browser,
   so Node can test them.
 - Every change is a list of operations on an immutable document. A command
@@ -80,7 +83,11 @@ Read in this order: this file, the [design](DESIGN.md), the plan, then the
 | MusicXML | `web/exchange/`; reading and writing are separate files |
 | PDF | `web/render/pdf.js` |
 | Files, exports | `web/editor/files.js`; parts in `web/editor/parts.js` |
-| Side panel | `web/editor/panels.js` |
+| What can be written, on the left | `web/editor/palettes.js` |
+| Tabs on the right | `web/editor/properties.js` |
+| Fields and buttons of both | `web/editor/widgets.js` |
+| New scores | `web/editor/templates.js`; their window in `start.js` |
+| Menus, help window | `web/editor/menus.js`; the help text is in `web/index.html` |
 | Keys outside note entry, status line | `web/main.js` |
 
 ## Checks before closing a block
@@ -92,7 +99,7 @@ node tools/check_corpus.mjs --write
 python3 tools/compare_verovio.py web/samples/small-waltz.mezzo DIR --chrome PATH
 ```
 
-1. `npm test`: 136 Node tests and 4 Python tests. If an intended change moves
+1. `npm test`: 137 Node tests and 4 Python tests. If an intended change moves
    things, regenerate `tests/golden` and look at the difference. Samples that
    should not change must keep the same reference scene.
 2. The browser check drives the real editor in Chrome. Look at the pictures too. It
@@ -116,7 +123,8 @@ python3 tools/compare_verovio.py web/samples/small-waltz.mezzo DIR --chrome PATH
   along the curve.
 - `writeEvents` removes the spans of notes that leave a voice. A command that
   moves notes puts them back at the end.
-- The top bar is almost full at 1400 pixels. When it wraps, the pages jump.
+- `dialog[open]` also matches the help, which must not stop the keys: use `dialog:modal`.
+- The `close` event of a dialog comes a moment after its button was clicked.
 - Ids of removed elements are free again. A command that removes something, writes
   music and then puts it back must give it a new id.
 - Measure whole commands in the browser, not the layout alone. The panels once worked

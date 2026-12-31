@@ -5,6 +5,9 @@ import {createDocument, SYSTEM_LAYERS, validateDocument} from "../web/model/docu
 import {History} from "../web/model/history.js";
 import {layoutDocument} from "../web/layout/layout.js";
 import * as commands from "../web/editor/commands.js";
+import {addMeasures} from "../web/editor/measures.js";
+import {createScore, hasMusic, TEMPLATES} from "../web/editor/templates.js";
+import {applyOperations} from "../web/model/operations.js";
 import * as geometry from "../web/editor/geometry.js";
 import {crc32, withResolution} from "../web/render/png.js";
 import {musicalDocument, read, textItem} from "./helpers.js";
@@ -102,12 +105,27 @@ test("moves snap to the margins and centre and stay within reach", () => {
   const box = [50, 50, 20, 10];
   // The centre of the box, at 60, meets the centre of the page, at 105.
   assert.deepEqual(geometry.snap(box, page, 44.5, 7, 1), {dx: 45, dy: 7, guides: {x: 105, y: null}});
-  assert.deepEqual(geometry.snap(box, page, -34.6, -35.2, 1), {dx: -35, dy: -35, guides: {x: 15, y: 15}});
+  assert.deepEqual(geometry.snap(box, page, -29.6, -30.2, 1), {dx: -30, dy: -30, guides: {x: 20, y: 20}});
   assert.deepEqual(geometry.snap(box, page, 44.5, 7, 0.1).guides, {x: null, y: null});
   assert.deepEqual(geometry.keepOnPage(box, page, 1000, -1000), {dx: 155, dy: -55});
   assert.deepEqual(geometry.keepOnPage(box, page, 3, 4), {dx: 3, dy: 4});
   assert.deepEqual(geometry.union([[0, 0, 1, 1], [5, -2, 1, 1]]), [0, -2, 6, 3]);
   assert.equal(geometry.union([]), null);
+});
+
+test("templates are valid scores of the chosen kind", () => {
+  for (const template of Object.keys(TEMPLATES)) {
+    const score = createScore({template, time: [3, 4], key: -2, measures: 5, size: "Letter", title: " Notturno ", composer: "V. P."});
+    assert.deepEqual(validateDocument(score), [], template);
+    assert.deepEqual(score.freeItems.map(({role, text}) => [role, text]), [["title", "Notturno"], ["composer", "V. P."]]);
+    assert.equal(score.measures.length, hasMusic(template) ? 5 : 0);
+    if (hasMusic(template)) assert.deepEqual([score.measures[0].time, score.measures[0].key], [[3, 4], -2]);
+    const [page] = layoutDocument(score).pages;
+    assert.equal(page.layers.find(layer => layer.id === "staves").items.length === 0, template === "blank");
+  }
+  // The first note turns a white page into music.
+  const blank = createScore({template: "blank"});
+  assert.equal(layoutDocument(applyOperations(blank, addMeasures(blank, 4))).pages[0].slots.length, 4);
 });
 
 test("PNG files carry their resolution", () => {
@@ -123,6 +141,6 @@ test("PNG files carry their resolution", () => {
 });
 
 test("commands and geometry never touch the browser", () => {
-  for (const file of ["clipboard.js", "commands.js", "geometry.js", "measures.js", "move.js", "notes.js", "signs.js", "transpose.js"])
+  for (const file of ["clipboard.js", "commands.js", "geometry.js", "measures.js", "move.js", "notes.js", "signs.js", "templates.js", "transpose.js"])
     assert.ok(!/\b(window|localStorage|createElement|querySelector|addEventListener)\b/.test(read(`../web/editor/${file}`)));
 });

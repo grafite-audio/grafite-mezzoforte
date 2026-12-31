@@ -148,7 +148,11 @@ export function attachPointer(app) {
     } else {
       const previous = event.shiftKey ? app.selection : [];
       if (previous.length) app.select(previous);
-      else app.focusOn(slotAt(view.scene.pages[index], x, y));
+      else {
+        const slot = slotAt(view.scene.pages[index], x, y);
+        app.focusOn(slot);
+        if (slot) app.openPalette("measures");
+      }
       begin = () => startArea(event, index, previous);
     }
     area.setPointerCapture(event.pointerId);
