@@ -1,4 +1,4 @@
-# Mezzoforte implementation plan
+# Mezzoforte roadmap
 
 Seven phases, each closed by a concrete check. Phase 1 gives the first usable
 prototype; from phase 2 the editor writes real music.
@@ -11,7 +11,7 @@ prototype; from phase 2 the editor writes real music.
 | 3 More voices and signs | Complete piano page | Done in Chrome |
 | 4 Refinement and exchange | MusicXML, direct PDF, better breaks | Done in Chrome |
 | 5 Window, views, MIDI | An editor that is comfortable to use, and reads MIDI | Blocks 1 to 5 done; playing and recording wait for GRAFITE |
-| 6 For everybody | A manual and a package to install | |
+| 6 For everybody | A manual and a package to install | Begun |
 
 ## Phase 0: foundations
 
@@ -242,10 +242,13 @@ not have yet; import and step entry do not.
 
 ## Phase 6: for everybody
 
-When the development is over:
+In this order, one block at a time:
 
-- [ ] A manual for users
+- [x] Name, logo and documents in the form that the GRAFITE tools share; a README with pictures;
+      a user guide of its own
 - [ ] A package to install, so that nobody needs Python or a terminal
+- [ ] The user guide with pictures, checked step by step in the editor
+- [ ] The first public release, with notes on what changed
 
 The form of the package is still to be chosen. Other platforms, such as tablets, or a
 program without a browser can be weighed then.
@@ -266,4 +269,4 @@ program without a browser can be weighed then.
 | Question | Answer |
 | --- | --- |
 | Reference browsers? | Chrome on macOS; Firefox checked later on macOS and Linux; Safari not planned |
-| Project licence? | LGPL 2.1, the same as GRAFITE |
+| Project licence? | LGPL 2.1, like Corda. The GRAFITE core is under LGPL 3 or later: see the open question in [STATUS](STATUS.md) |

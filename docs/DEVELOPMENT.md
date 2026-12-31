@@ -1,41 +1,45 @@
-# Handover
+# Development workflow and conventions
 
-Where development stopped, and what someone needs to start again without the
-conversations that led here. State of 31 December 2026, version 0.15.0. Update this
-file at the end of every block of work.
+How to work on Mezzoforte. For what is done and what comes next, see the
+[checkpoint](STATUS.md) and the [roadmap](ROADMAP.md).
 
-## Where things stand
+## Branch and change policy
 
-Phases 0 to 4 are done, and so are blocks 1 to 5 of phase 5. Phase 4 brought the clipboard,
-transposition, repeats, clef changes, breaks over the whole piece, MusicXML, PDF and
-parts. A review of version 0.9.0 with 654 real scores followed: quick note entry in long
-scores, pages that are better filled, hairpins tied to time, grace notes, ornaments,
-joined rests. Phase 5 began with the owner's remarks on the window: palettes, tabs, modes,
-help, templates, then views, full
-screen, instruments that change at any time, then MIDI files and keyboards, and a review of graphic
-placement on real pages. Nothing is half finished: the tests pass and the documents match the
-code. The owner tried MIDI files and his keyboard, an M-Audio Axiom 49 of the first
-generation, and is collecting remarks. What is left is in the
-[implementation plan](IMPLEMENTATION-PLAN.md).
+- The reference copy is <https://github.com/grafite-audio/grafite-mezzoforte>. Work goes on
+  `develop`, with one commit for each step.
+- `main` moves only after the owner has tried the work and approved it, before he uploads.
+  Other branches are only for large changes that rethink the design. The owner pushes.
+- Work goes on in blocks. Each ends with tests, updated documents and a short report with the
+  known limits and a proposal for the next block. The owner tries it and gives the go-ahead.
 
-Read in this order: this file, the [design](DESIGN.md), the plan, then the
-[file format](FILE-FORMAT.md) when the document changes.
+## Part of GRAFITE
+
+Mezzoforte is one of the tools of [GRAFITE Audio](https://github.com/grafite-audio). Users should
+feel that they belong together. What they share, and where the model is:
+
+| What | Rule | Model |
+| --- | --- | --- |
+| Name | The name of the tool is large, GRAFITE small above it. In sentences, "GRAFITE Mezzoforte" once, then "Mezzoforte" | The top bar |
+| Logo | A mark of its own, in the family of the tools with a window: dark disk with a thin edge, amber and blue strokes, off-white points. The molecular mark stands for the whole of GRAFITE and is not redrawn | `web/logo.svg`; `corda_lab/web/logo.svg` in grafite-corda; the [asset guide](https://github.com/grafite-audio/.github/tree/main/profile/assets) |
+| Colours | The dark palette at the top of `web/mezzoforte.css`, the same as in Corda | `corda_lab/web/app.css` in grafite-corda |
+| README | Logo, name, one line, badges; then Overview, Quick start, Documentation as a table, License. Two or three pictures, no manual | The README of [grafite](https://github.com/grafite-audio/grafite) |
+| Documents | `AGENTS.md`, and in `docs/` `INDEX`, `ARCHITECTURE`, `DEVELOPMENT`, `ROADMAP`, `STATUS`; guides in `docs/guides/` | grafite, grafite-corda |
+| Branches | Work on `develop`; `main` only with the owner's approval | All |
+
+When one of these changes in GRAFITE, follow it here. When Mezzoforte needs something new, prefer
+a form that the other tools could take too.
 
 ## Agreed with the owner
 
 - The editor is a web page. A desktop version with wxWidgets was dropped.
 - The interface and all documentation are in English. Conversation is in Italian.
-- The reference copy is the git repository `grafite-mezzoforte`, published on
-  GitHub under `grafite-audio`. Work goes on `develop`, with one commit for each
-  step. `main` moves only after the owner has tried the work and approved it, before he
-  uploads. Other branches are only for large changes that rethink the design. The owner pushes.
 - The GRAFITE folder on the owner's Mac is a reference for look and conventions,
   read-only.
 - MuseScore is the reference for MusicXML.
 - Real scores for tests stay on the owner's Mac, in `local/musicxml` and `local/midi`, which git ignores.
   Nothing in `local/` may reach the repository.
 - Extracted parts are not linked to the score.
-- The licence is the LGPL 2.1, the same as GRAFITE.
+- The licence is the LGPL 2.1.
 - Chrome on macOS is the reference browser. The owner will check Firefox, on
   macOS and Linux, later. Safari is not planned for now.
 - MIDI: Mezzoforte reads files, and takes notes from a keyboard one step at a time, with the
@@ -43,10 +47,7 @@ Read in this order: this file, the [design](DESIGN.md), the plan, then the
   is ready there, its streams will use the same import.
 - When the development is over, there will be a manual for users and a package to install.
 - The computer comes first. Tablets, and a program without a browser, may come later.
-- In the window, the left inserts and the right changes. See the design.
-- Work goes on in blocks. Each ends with tests, updated documents and a short
-  report with the known limits and a proposal for the next block. The owner tries
-  it and gives the go-ahead.
+- In the window, the left inserts and the right changes. See the [architecture](ARCHITECTURE.md).
 
 ## Rules the code follows
 
@@ -65,11 +66,33 @@ Read in this order: this file, the [design](DESIGN.md), the plan, then the
   `element.style` from code is allowed.
 - Few files, short functions, comments only for reasons.
 
+## Layout of the repository
+
+| Path | Contents |
+| --- | --- |
+| `run.py` | Local web server, read-only |
+| `web/model/` | Document, validation, operations, undo |
+| `web/layout/` | From document to scene; no browser access |
+| `web/layout/music/` | Voices, beams, stems, spacing, systems, signs |
+| `web/render/` | From scene to SVG, PNG and PDF |
+| `web/exchange/` | MusicXML, read and written; MIDI files, read; no browser access |
+| `web/editor/` | Commands, templates, palettes and tabs, files |
+| `web/main.js` | Editor state and keyboard |
+| `web/logo.svg` | The logo of Mezzoforte, in the family of the GRAFITE tools |
+| `web/data/`, `web/fonts/` | Generated font data and font files |
+| `web/samples/` | Sample documents |
+| `tools/extract_fonts.py` | Regenerates the font data |
+| `tools/check_corpus.mjs` | Reads and lays out many scores, and reports problems |
+| `tools/screenshots.py` | Makes the pictures in `docs/images` |
+| `tools/compare_verovio.py` | Draws a score next to Verovio's version |
+| `local/` | Files for local tests, never in the repository |
+| `tests/` | Node and Python tests, optional browser check |
+
 ## Where to change what
 
 | To change | Look in |
 | --- | --- |
-| What a document may contain | `web/model/document.js`, then `docs/FILE-FORMAT.md` |
+| What a document may contain | `web/model/document.js`, then `docs/FILE_FORMAT.md` |
 | Writing and changing notes | `web/editor/notes.js`; the mode and its keys in `note-input.js` |
 | Copying and pasting | `web/editor/clipboard.js`; the browser events in `web/main.js` |
 | Signatures, clefs, repeats, breaks, new barlines | `web/editor/measures.js` |
@@ -97,6 +120,39 @@ Read in this order: this file, the [design](DESIGN.md), the plan, then the
 | Menus, help window | `web/editor/menus.js`; the help text is in `web/index.html` |
 | Keys outside note entry, status line | `web/main.js` |
 
+## Running the tests
+
+You need Node 20 or later. There is nothing to install.
+
+```sh
+npm test
+```
+
+The layout tests compare whole pages with reference scenes in `tests/golden`.
+After an intended change to the layout, update them and review the diff:
+
+```sh
+UPDATE_GOLDEN=1 npm test
+```
+
+An optional check drives the editor in Chrome and measures the printed page. It
+needs Playwright and pdfplumber for Python:
+
+```sh
+python3 tests/browser/check.py
+```
+
+To try many real scores at once, put MusicXML files in `local/musicxml`, which git
+ignores, and read the report:
+
+```sh
+node tools/check_corpus.mjs
+```
+
+To check another browser by hand, open the example **Print check**, choose
+**Print…** and measure the result: the block of staves must be exactly
+100 × 100 mm.
+
 ## Checks before closing a block
 
 ```sh
@@ -117,6 +173,16 @@ python3 tools/compare_verovio.py web/samples/small-waltz.mezzo DIR --chrome PATH
 4. The corpus check reads, lays out and exports the real scores in `local/musicxml` in
    one or two minutes. Most `slur` lines are ends that only brush an accidental. Compare its report with the one of the version before.
 5. Compare a page with Verovio. It is a second opinion, not a target.
+
+## Pictures in the documents
+
+`docs/images` holds pictures of the real editor. After a change that shows, make them again:
+
+```sh
+python3 tools/screenshots.py --chrome PATH
+```
+
+They use the samples of the repository, never scores of others.
 
 ## Things learned the hard way
 
@@ -153,12 +219,3 @@ python3 tools/compare_verovio.py web/samples/small-waltz.mezzo DIR --chrome PATH
   them into this repository.
 - The browser check replaces the file dialogs with private files of the browser.
   The real dialogs need a try by hand.
-
-## Known gaps
-
-- Printing was measured only in Chrome (99.998 mm for 100 mm). Firefox needs a
-  run of the **Print check** sample.
-- A key takes about 30 ms in a piano piece of three pages and 170 ms in a quartet of
-  26 pages, nearly all of it layout. Laying out only the systems that changed is the
-  next step if that feels slow.
-- The limits of each phase are listed in the implementation plan.

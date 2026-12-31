@@ -50,9 +50,9 @@ button:disabled, select:disabled, input:disabled { opacity: .5; }
 .items [aria-checked=false]::after { visibility: hidden; }
 .items hr { width: 100%; margin: 4px 0; border: 0; border-top: 1px solid var(--edge); }
 kbd { font: inherit; font-weight: 400; color: var(--muted); }
-.identity { display: flex; align-items: center; gap: 2px; }
-.identity h1 { font-size: 19px; letter-spacing: .16em; font-weight: 800; line-height: 1.1; }
-.identity h1 span { display: block; margin-top: 4px; color: var(--muted); font-size: 10px; font-weight: 500; letter-spacing: 0; }
+.identity { display: flex; align-items: center; gap: 9px; }
+.identity h1 { font-size: 17px; letter-spacing: .1em; font-weight: 800; line-height: 1.1; }
+.identity h1 span { display: block; margin-bottom: 3px; color: var(--muted); font-size: 9px; font-weight: 600; letter-spacing: .34em; }
 #file-name { margin-left: auto; color: var(--muted); max-width: 260px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 
 .workspace { flex: 1; min-height: 0; display: flex; }

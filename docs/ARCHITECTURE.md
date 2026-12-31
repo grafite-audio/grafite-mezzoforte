@@ -1,4 +1,4 @@
-# Mezzoforte design
+# Mezzoforte architecture
 
 Mezzoforte is a web page that turns a JSON document into printed music. A
 layout engine computes a scene, a list of shapes in millimetres, and a renderer
@@ -45,7 +45,10 @@ Data flows one way. Nothing edits the SVG to change the score. `web/model` and
 `web/layout` never use the DOM, and a test enforces it; that is why they run in
 Node and could later drive another front end.
 
-### Conventions shared with the GRAFITE panels
+### Conventions shared with the GRAFITE tools
+
+Mezzoforte is one tool of a suite. The name, the logo, the colours and the form of the documents
+follow rules that all of them share: see [DEVELOPMENT](DEVELOPMENT.md#part-of-grafite). For the code:
 
 - Plain JavaScript, HTML and CSS, with the same dark palette.
 - A Python server on `127.0.0.1` that checks `Host`. It only reads files.
@@ -57,7 +60,7 @@ Node and could later drive another front end.
 
 ## Document
 
-[FILE-FORMAT.md](FILE-FORMAT.md) describes every field. The main ideas:
+[FILE_FORMAT.md](FILE_FORMAT.md) describes every field. The main ideas:
 
 - The file holds only what the user decided. Positions, automatic beams and
   line breaks are computed.
