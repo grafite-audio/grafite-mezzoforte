@@ -35,6 +35,9 @@ export function baseDuration(measures) {
   return Math.min(common, 1 / 8);
 }
 
+const LONG_REST = {ideal: 11, minimum: 7};
+export const planLongRest = measure => ({columns: [], cells: measure.staves.map(() => []), lead: 0, springs: [LONG_REST]});
+
 // Columns hold the events that start together, on all staves.
 // `extra` holds the texts and the moments that marks add, see marks.js. A clef
 // inside the measure belongs to the cell that follows it on its staff.

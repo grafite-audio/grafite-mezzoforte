@@ -13,6 +13,7 @@ const VALUES = {long: [2, 1], breve: [2, 1], whole: [1, 1], half: [1, 2], quarte
 const CLEFS = {G2: "G2", F4: "F4", C3: "C3", C4: "C4"};
 const SIGNS = {staccato: "staccato", tenuto: "tenuto", accent: "accent", "strong-accent": "marcato"};
 const ORNAMENTS = {"trill-mark": "trill", "inverted-mordent": "short-trill", mordent: "mordent", turn: "turn", "delayed-turn": "turn", "inverted-turn": "inverted-turn"};
+const diatonicOf = ({notes: [first] = []}) => first && [first.step, first.octave];
 const BARLINES = {"light-light": "double", "light-heavy": "final", "heavy-light": "double", "heavy-heavy": "final", heavy: "final"};
 // Notations that are read, or that change nothing on the page.
 const KNOWN = new Set(["tied", "slur", "tuplet", "articulations", "ornaments", "fermata", "technical", "accidental-mark", "footnote", "level"]);
@@ -112,6 +113,7 @@ export function readMusicXml(source) {
           clefs.push({measure: index, staff, onset: cursor, clef: name});
         }
         if (item.has("transpose") && !transposed) { transposed = true; missing.add("the transposition of instruments, which keep their written notes"); }
+        if (item.has("measure-style/multiple-rest")) document.style.multiRests = true;
         if (item.has("measure-style/slash") || item.has("measure-style/measure-repeat")) missing.add("slashes and measure repeats");
       }
 
@@ -164,8 +166,14 @@ export function readMusicXml(source) {
         items.push(event);
         everyEvent.push(event);
         previous = event;
-        readNotations(item, event, plain, `${staff} ${name}`);
+        const voiceName = `${staff} ${name}`;
+        readNotations(item, event, plain, voiceName);
         if (pitch) addNote(event, pitch, item);
+        const trilled = openTrills.get(voiceName);
+        if (trilled && trilled !== event && String(diatonicOf(trilled)) !== String(diatonicOf(event))) {
+          openTrills.delete(voiceName);
+          delete event.trillLine;
+        }
         const lyrics = new Map();
         for (const lyric of pitch ? item.all("lyric") : []) {
           const text = lyric.all("text").map(part => part.text).join(" ").trim();

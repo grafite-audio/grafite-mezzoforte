@@ -135,11 +135,10 @@ Block 3, exchange, done in Chrome:
 
 Known limits:
 
-- Grace notes, ornaments, arpeggios, octave lines, pedal signs and cue sizes are not
+- Arpeggios, octave lines, pedal signs, cue sizes and tremolos between two notes are not
   in the document, so importing leaves them out and says so.
 - Voices after the second are imported but not drawn.
 - Transposing instruments keep their written notes and lose the transposition.
-- Parts have no multi-measure rests.
 - Programs without web fonts, such as Inkscape, show the texts of an SVG file in
   another font unless Libertinus Serif is installed.
 - Not tried yet: opening our files in MuseScore itself.
@@ -150,16 +149,38 @@ come back the same. The 453 MusicXML files of MuseScore's own tests can all be o
 what they become when exported again is valid for the W3C schema. Verovio and music21
 read our files.*
 
+Review of version 0.9.0, done in Chrome, with 654 scores of the music21 corpus:
+
+- [x] Note entry stays quick in long scores
+- [x] Staves and systems as close as their shapes allow; the room left on a page goes
+      also between staves
+- [x] Hairpins that start and end at any moment
+- [x] Grace notes, ornaments, trill lines, tremolos on one note
+- [x] Empty measures joined in one rest, always in parts
+- [x] Import: titles without a label, signs moved on the page by other programs
+- [x] Words that stay on the page; signs clear of ties; music clear of the copyright line
+
+Known limits:
+
+- Accidentals over trills are not in the document.
+- An ornament goes always above, except in a second voice.
+- Grace notes are smaller by a fixed amount and stay with their note: they cannot stand
+  before a rest.
+- Voices after the second are still not drawn.
+
 ## Phase 5: MIDI
 
-- [ ] MIDI file import, quantisation with adjustable settings
+Quantisation is left to GRAFITE. Mezzoforte reads music that already fits a grid, from
+a file or, with the same code, from a stream of GRAFITE.
+
+- [ ] MIDI file import
 - [ ] Separation of hands and voices, choice of accidentals
 - [ ] Recording from a keyboard with a metronome
 - [ ] Score playback through `grafited`
 
-**Exit check:** a recorded performance becomes a score that can be corrected and
-quantised again. Playback needs the musical transport that the GRAFITE core does
-not have yet; import and quantisation do not.
+**Exit check:** a MIDI file written from one of the samples comes back with its notes,
+durations and staves. Playback needs the musical transport that the GRAFITE core does
+not have yet; import does not.
 
 ## Risks
 

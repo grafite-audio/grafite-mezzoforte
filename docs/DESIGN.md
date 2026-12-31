@@ -166,8 +166,10 @@ millimetres.
 5. **Drawing** (`shapes.js`): beams need the final positions, so they come here.
 6. **Signs** (`marks.js`): each kind goes outside the ones already there. A
    skyline, the list of boxes drawn so far on the staff, tells how far.
-7. **Pages** (`../layout.js`): staves and systems move apart where ledger lines
-   need room. Every page but the last is spread to its full height.
+7. **Pages** (`../layout.js`): staves and systems stand as close as their
+   outlines allow, so a low note may use the room beside a high one. Every page but the
+   last is spread to its full height: most of the room goes between systems, less between
+   parts and little inside a part.
 
 The spacing rule is the one that
 [LilyPond documents](https://lilypond.org/doc/v2.27/Documentation/notation/horizontal-spacing-overview):
@@ -204,13 +206,21 @@ the final positions.
 - **Articulations** go on the side of the heads, marcato and fermata above.
   Staccato and tenuto stand in a space, never on a line. With two voices, all go
   outwards.
+- **Ornaments** go above, outside the articulations, and below only in a second voice.
+- **Grace notes** have 65% of the size and stems up, down in a second voice. They stand right
+  before their note, or right before what follows it. They take part in the spacing and
+  in the accidentals of the measure. Their slur goes to the side of the heads.
+- **A trill line** ends before the next note or barline. Repeated notes share one line.
+- **Joined rests** stop at any signature, clef, repeat, ending, break or mark.
 - **Slurs** go above, unless all their stems point up. The curve rises until it
   clears what is under it, and its ends move only when it would become too round.
 - **From the notes outwards** come fingering, slurs, dynamics with hairpins and
   words, lyrics below, chord symbols and tempo marks above. Dynamics go above the
   staff when it has lyrics.
-- **Dynamics close to each other** share one line. A hairpin stops before the
-  dynamic it leads to.
+- **Dynamics close to each other** share one line. A hairpin follows time, not notes: it
+  may begin or end between two of them. It stops before the dynamic it leads to.
+- **Words near the end of a system** begin earlier, to stay on the page.
+- **A tie** pushes the articulations on its side outwards.
 - **Lyrics** are centred under the notes and take part in the spacing, so
   syllables never touch. Chord symbols do the same above the staff.
 - **A change to C major** cancels the old signature with naturals. Other changes
@@ -230,7 +240,7 @@ the final positions.
 
 `tools/extract_fonts.py` runs once and its output is committed.
 
-- **Music:** outlines, bounding boxes and engraving defaults of 76 Bravura
+- **Music:** outlines, bounding boxes and engraving defaults of 92 Bravura
   symbols. SMuFL metadata also gives the
   [points where stems and flags attach](https://www.w3.org/2021/03/smufl14/specification/glyphswithanchors.html).
 - **Text:** Libertinus Serif in four styles, limited to Latin characters,
@@ -329,7 +339,7 @@ selects the chord.
   signatures stay. Cutting leaves a mark where another note still needs it.
 - **Moving never loses notes.** To the other voice or another staff, notes replace
   rests or join notes that start and end with them; anything else is refused.
-  The pitch stays the same, and tied notes move together. A slur or hairpin whose
+  The pitch stays the same, and tied notes move together. A slur whose
   ends would be on two staves goes away, and the status line says so.
 - **Intervals have a written name.** A note that would need three sharps or flats
   takes the name of the next step. Where a new key would have more than seven,
@@ -345,10 +355,11 @@ selects the chord.
 
 ### Signs
 
-Two ideas cover all the signs. A **mark** (dynamic, words, chord symbol, tempo)
+Two ideas cover all the signs. A **mark** (dynamic, hairpin, words, chord symbol, tempo)
 stands at a moment of a staff, so it survives when the notes under it are written
-again. A **span** (slur, hairpin) joins two events and goes away with either of
-them. Articulations, lyrics and fingering are part of the note.
+again. A hairpin also has the moment where it ends. A **slur** joins two events and goes
+away with either of them. Articulations, ornaments, grace notes, lyrics and fingering are
+part of the note.
 
 The layout places every sign. A drag stores only the distance from that place,
 in staff spaces, so a moved sign still follows its music when the layout changes.
@@ -359,7 +370,8 @@ A click touches a slur only near its curve: its box covers many notes.
 | Key, with notes selected | Effect |
 | --- | --- |
 | S | Slur from the first note to the last, or to the next one; again, remove it. While writing: start, then end |
-| Shift+S, N, V, O | Staccato, tenuto, accent, marcato |
+| Shift+S, N, V, O, T | Staccato, tenuto, accent, marcato, trill |
+| / | Grace note, selected at once; on a grace note, another one after it |
 | <, > | Hairpin |
 | L, H | Lyrics, chord symbols, in a field that moves from note to note |
 
@@ -370,7 +382,11 @@ to lay out, 10 to 15 ms to validate and 6 ms for the command itself. With versio
 0.7.0, in 500 measures of eighths, pasting 8 measures takes about 45 ms, moving them
 to the other voice 35 ms and transposing the piece 50 ms.
 Version 0.8.0 adds about 10 ms to the layout; new barlines for all of it take 300 ms. The target
-is less than 50 ms for ten pages. If longer pieces feel slow, the next step is
+is less than 50 ms for ten pages.
+
+A key costs more than the layout when the panels ask questions about the whole score, so
+the answers are remembered for each document. In version 0.10.0 a key takes about 30 ms in
+a piano piece of three pages, 70 ms in a song of four and 170 ms in a quartet of 26. If longer pieces feel slow, the next step is
 to lay out only the systems that changed.
 
 ### Recovery copy

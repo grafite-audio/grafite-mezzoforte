@@ -5,11 +5,11 @@ import {compare} from "../../model/fraction.js";
 import {soundsOf} from "../../model/music.js";
 import {glyph, group, text} from "../scene.js";
 import {textAscent, textWidth} from "../text-metrics.js";
-import {interpret} from "./interpret.js";
-import {boxOfAll, drawClef, drawEvents, drawKey, drawTie, drawTime, drawTuplets, lineY, SMALL_CLEF, tieGoesUp} from "./shapes.js";
+import {interpret, restRuns} from "./interpret.js";
+import {boxOfAll, drawClef, drawEvents, drawKey, drawLongRest, drawTie, drawTime, drawTuplets, lineY, SMALL_CLEF, tieGoesUp} from "./shapes.js";
 import {planMeasureRest} from "./cells.js";
 import {drawMarks, markSpacing} from "./marks.js";
-import {baseDuration, forceFor, planMeasure, stretched} from "./spacing.js";
+import {baseDuration, forceFor, planLongRest, planMeasure, stretched} from "./spacing.js";
 
 const {defaults} = font;
 const THIN = defaults.thinBarlineThickness, THICK = defaults.thickBarlineThickness;
@@ -187,7 +187,15 @@ function drawSystem(system, staves, {ties, ...around}, width, isFirst, isLast) {
       x += force === null ? spring.minimum * squeeze : Math.max(spring.minimum, spring.ideal * force);
       return at;
     });
-    measure.staves.forEach((staff, i) => {
+    if (measure.run) {
+      // One sign, and still one slot for each measure.
+      const width = (x - start) / measure.run.length;
+      staves.forEach((staff, i) => {
+        rows[i].push(drawLongRest(measure.run.length, contentStart + 1.2, x - 1.2));
+        measure.run.forEach((id, k) => slots.push({measure: id, staff: staff.id, row: i, x: start + k * width, width, status: "empty", events: [],
+          content: k ? start + k * width : contentStart, columns: [], ...(k === measure.run.length - 1 && measure.measure.break && {break: measure.measure.break})}));
+      });
+    } else measure.staves.forEach((staff, i) => {
       const placed = measure.cells[i].flatMap(({plans, column}) => plans.map(plan => ({event: plan.event, plan, x: xs[column]})));
       // A silent first voice, and any whole-measure rest, stand in the middle.
       const [first, second] = staff.voices;
@@ -244,7 +252,7 @@ function drawSystem(system, staves, {ties, ...around}, width, isFirst, isLast) {
   drawTies(ties, heads, rows, musicStart, musicEnd);
   const [first] = system.measures, last = system.measures.at(-1);
   const {out: above, slurs, skylines} = drawMarks({events, measures, start: musicStart, end: musicEnd,
-    from: {measure: first.index, onset: [0, 1]}, to: {measure: last.index, onset: last.length}}, rows, around, staves, around.continuing);
+    from: {measure: first.index, onset: [0, 1]}, to: {measure: last.index + (last.run?.length ?? 1) - 1, onset: last.length}}, rows, around, staves, around.continuing);
   slurs.forEach((items, i) => rows[i].push(...items));
   if (!isFirst) {
     const label = String(first.number), labelWidth = textWidth(label, NUMBER_SIZE);
@@ -311,7 +319,7 @@ export function layoutSystems(document, width, indents = [0, 0]) {
   const base = baseDuration(measures);
   const tied = new Set(ties.map(tie => tie.to));
   const sameEnding = (a, b) => Boolean(a && b) && String(a.measure.ending) === String(b.measure.ending);
-  const planned = measures.map((measure, i) => {
+  const plan = (measure, i) => {
     const next = measures[i + 1], {ending} = measure.measure;
     const continues = measure.staves.some(staff => staff.voices.some(({events: [event]}) => event?.notes.some(note => tied.has(note.id))));
     const startSigns = drawSigns(measure, true);
@@ -323,7 +331,17 @@ export function layoutSystems(document, width, indents = [0, 0]) {
       // hook where the music goes back or stops.
       ending: ending ? {numbers: ending, starts: !sameEnding(measures[i - 1], measure), stops: !sameEnding(measure, next),
         closed: Boolean(measure.measure.repeatEnd || !next || (measure.measure.barline ?? "single") !== "single")} : null};
-  });
+  };
+  // A long rest begins like its first measure and ends like its last.
+  const planned = [], runs = new Map(restRuns(document, measures).map(run => [run.from, run]));
+  for (let i = 0; i < measures.length; i++) {
+    const run = runs.get(i);
+    if (!run) { planned.push(plan(measures[i], i)); continue; }
+    const first = plan(measures[i], i), last = plan(measures[run.to], run.to), {barline, repeatEnd, break: ends} = last.measure;
+    planned.push({...first, ...planLongRest(first), bars: last.bars, nextClefs: last.nextClefs, warning: last.warning, measure: {...first.measure, barline, repeatEnd, break: ends},
+      run: measures.slice(i, run.to + 1).map(({id}) => id)});
+    i = run.to;
+  }
   const widthOf = i => width - indents[Math.min(i, 1)];
   const systems = breakSystems(planned, widthOf);
   const around = {ties, ...surroundings(document, staves, measures)};

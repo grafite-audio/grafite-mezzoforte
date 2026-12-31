@@ -4,7 +4,8 @@ The GRAFITE music notation editor. It runs in the browser and is written in
 plain JavaScript, with no external libraries and no build step.
 
 **Status: phases 0 to 4 done.** Mezzoforte writes, edits and prints music with up to two
-voices on each staff: notes, chords, ties, tuplets, slurs, dynamics, articulations,
+voices on each staff: notes, chords, grace notes, ties, tuplets, slurs, dynamics,
+articulations, ornaments,
 fingering, lyrics, chord symbols and tempo marks, with titles, free text and
 layers. It copies, transposes and moves notes, and has
 repeats, clef changes and breaks chosen over the whole piece. It exchanges scores with other
@@ -76,8 +77,12 @@ these keys:
 
 - **S** draws a slur from the first selected note to the last. While writing, it
   starts a slur at the last note and, pressed again, ends it there.
-- **Shift** with **S**, **N**, **V** or **O** adds staccato, tenuto, accent or marcato.
-- **<** and **>** draw a hairpin under the selected notes.
+- **Shift** with **S**, **N**, **V** or **O** adds staccato, tenuto, accent or marcato,
+  with **T** a trill. The panel has the other ornaments, trill lines and tremolos.
+- **/** adds a grace note before the selected one, with its slur. **↑** and **↓** then give
+  it its pitch, the digits its duration, and **/** adds another after it.
+- **<** and **>** draw a hairpin under the selected notes; one long note is enough. Its ends
+  move by beats, so two hairpins fit under one note.
 - **L** writes lyrics: Space goes to the next note, **-** divides a word, **_** holds
   a syllable, **↑** and **↓** change verse. You can also paste a whole text, with
   hyphens between syllables.
@@ -96,9 +101,10 @@ start.
   Firefox downloads a new copy each time.
 - **Export…** writes PDF, SVG, PNG, MusicXML or a Mezzoforte file, of the full score,
   of one part or of every part. A part is a separate score: later changes to the
-  full score do not reach it, so export it again.
+  full score do not reach it, so export it again. In parts, empty measures are joined in
+  one rest; the **Page** tab has the same option for any score.
 - **Open…** also reads MusicXML: `.musicxml`, `.xml` and `.mxl`. The status line says
-  what had to be left out, such as grace notes. MuseScore is the reference for the
+  what had to be left out, such as pedal signs. MuseScore is the reference for the
   exchange.
 - **Print…** uses the print dialog of the browser.
 
@@ -124,6 +130,13 @@ needs Playwright and pdfplumber for Python:
 python3 tests/browser/check.py
 ```
 
+To try many real scores at once, put MusicXML files in `local/musicxml`, which git
+ignores, and read the report:
+
+```sh
+node tools/check_corpus.mjs
+```
+
 To check another browser by hand, open the sample **Print check**, choose
 **Print…** and measure the result: the block of staves must be exactly
 100 × 100 mm.
@@ -143,7 +156,9 @@ To check another browser by hand, open the sample **Print check**, choose
 | `web/data/`, `web/fonts/` | Generated font data and font files |
 | `web/samples/` | Sample documents |
 | `tools/extract_fonts.py` | Regenerates the font data |
+| `tools/check_corpus.mjs` | Reads and lays out many scores, and reports problems |
 | `tools/compare_verovio.py` | Draws a score next to Verovio's version |
+| `local/` | Files for local tests, never in the repository |
 | `tests/` | Node and Python tests, optional browser check |
 
 ## Documentation

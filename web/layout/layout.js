@@ -1,6 +1,6 @@
 // Turns a valid document into a scene. A pure function: the same document
 // always gives the same scene.
-import {headerBottom, isOnPage, placeText} from "./free-items.js";
+import {footerTop, headerBottom, isOnPage, placeText} from "./free-items.js";
 import {layoutSystems, roomBetween} from "./music/systems.js";
 import {staffList} from "../model/music.js";
 import {place, round} from "./scene.js";
@@ -9,6 +9,7 @@ import {drawStaves, emptySystem, partNames, systemHeight, systemTops} from "./st
 // Ink that may enter the page margin above and below the staves, in spaces.
 // It covers a clef and the first ledger lines.
 const OVERHANG = 2.5;
+const FOOTER_GAP = 1;     // millimetres over a copyright line
 const STAFF_CLEARANCE = 1, SYSTEM_CLEARANCE = 1.5;
 
 const firstTop = (document, number) => {
@@ -33,10 +34,11 @@ function measureSystem(system, {staffHeight, staffDistance}, space) {
 function paginate(document, systems, warnings) {
   const {page, style} = document;
   const space = style.staffHeight / 4, free = OVERHANG * space;
-  const bottom = page.height - page.margins.bottom;
   const pages = [];
+  const limit = number => Math.min(page.height - page.margins.bottom, (footerTop(document, number) ?? Infinity) - FOOTER_GAP);
   let current = null;
   for (const system of systems) {
+    let bottom = limit(pages.length);
     const lowest = system.height + Math.max(0, system.down - free);
     if (current && system.newPage) current.forced = true;
     else if (current) {
@@ -51,6 +53,7 @@ function paginate(document, systems, warnings) {
       }
     }
     const y = firstTop(document, pages.length + 1) + Math.max(0, system.up - free);
+    bottom = limit(pages.length + 1);
     if (y + lowest > bottom + 1e-6) warnings.add("system-too-tall");
     current = [{system, y}];
     current.spare = Math.max(0, bottom - (y + lowest));

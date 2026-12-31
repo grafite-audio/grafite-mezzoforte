@@ -157,6 +157,15 @@ function drawEvent(event, plan, x, stemEnd) {
   return group(items, boxOfAll(items), {id: event.id, role: "note"});
 }
 
+// A rest of several measures: a thick bar and their number over the staff.
+export function drawLongRest(count, x1, x2) {
+  const {hBarThickness} = defaults, names = [...String(count)].map(digit => `timeSig${digit}`);
+  let x = (x1 + x2 - names.reduce((total, name) => total + glyphs[name].advance, 0)) / 2;
+  const items = [line(x1, middleY, x2, middleY, hBarThickness), ...[x1, x2].map(at => line(at, middleY - 1, at, middleY + 1, 0.2))];
+  for (const name of names) { items.push(glyph(name, x, -1.6, 1)); x += glyphs[name].advance; }
+  return group(items, boxOfAll(items), {role: "long-rest"});
+}
+
 // The beam line of a group: y at the first stem and slope.
 function beamLine(members) {
   const {size = 1} = members[0].event;

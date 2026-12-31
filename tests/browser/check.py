@@ -296,8 +296,20 @@ def check_signs(page, url, shot):
     press("<")
     page.click('#properties button[title="Dynamic mf"]')
     score = saved()
-    assert [x["type"] for x in score["spans"]] == ["slur", "crescendo"]
-    assert score["marks"] == [{"id": "k1", "type": "dynamic", "measure": "m2", "staff": "s1", "onset": [0, 1], "text": "mf"}], score["marks"]
+    assert [x["type"] for x in score["spans"]] == ["slur"]
+    assert [(x["type"], x["measure"], x["onset"]) for x in score["marks"]] == [("crescendo", "m2", [0, 1]), ("dynamic", "m2", [0, 1])], score["marks"]
+    assert score["marks"][0]["until"] == {"measure": "m2", "onset": [1, 1]}, score["marks"]
+
+    # A grace note, its pitch, and a trill; undone, so that the rest is as before.
+    click_note(score, 1)
+    for key in ("/", "ArrowUp", "ArrowRight", "Shift+T"):
+        press(key)
+    shot("ornaments")
+    note = events(saved())[1]
+    assert len(note["grace"]) == 1 and note["grace"][0]["slash"] and note["articulations"] == ["trill"], note
+    for _ in range(3):
+        press("Control+z")
+    assert events(saved()) == events(score)
 
     # Lyrics go from note to note; Backspace goes back.
     click_note(score, 0)
@@ -341,27 +353,48 @@ def check_signs(page, url, shot):
     assert [m for m in score["marks"] if m["type"] == "direction"][0]["text"] == "dolce e legato"
 
     # Signs are selected, dragged, moved with the arrows and put back.
-    x, y = middle('[data-id="k1"]')
+    x, y = middle('[data-id="k2"]')
     page.mouse.move(x, y)
     page.mouse.down()
     page.mouse.move(x, y + 30, steps=5)
     page.mouse.up()
-    mark = saved()["marks"][0]
+    mark = saved()["marks"][1]
     near(mark["offset"]["dy"], 30 / (96 / 25.4) / (score["style"]["staffHeight"] / 4), 0.05, "drag of a sign")
     assert "Dynamic: mf" in page.inner_text("#selection")
     press("ArrowUp")
     press("ArrowUp")
-    near(saved()["marks"][0]["offset"]["dy"], mark["offset"]["dy"] - 0.5, 1e-6, "arrows on a sign")
+    near(saved()["marks"][1]["offset"]["dy"], mark["offset"]["dy"] - 0.5, 1e-6, "arrows on a sign")
     page.click('#properties button:has-text("Reset position")')
-    assert "offset" not in saved()["marks"][0]
-    page.mouse.dblclick(*middle('[data-id="k1"]'))
+    assert "offset" not in saved()["marks"][1]
+    page.mouse.dblclick(*middle('[data-id="k2"]'))
     page.keyboard.type("p")
     press("Enter")
-    assert saved()["marks"][0]["text"] == "p"
+    assert saved()["marks"][1]["text"] == "p"
     shot("signs")
     press("Delete")
-    assert "k1" not in [m["id"] for m in saved()["marks"]]
+    assert "k2" not in [m["id"] for m in saved()["marks"]]
     press(f"{CTRL}+z")
+
+    # Writing stays quick in a long score: the panels must not work it all out again.
+    long = json.loads(json.dumps(score))
+    template = [v for v in long["voices"] if v["measure"] == "m2"][0]
+    long["measures"] = long["measures"][:1] + [{"id": f"q{i}"} for i in range(300)]
+    long.update(marks=[], spans=[], voices=[{**template, "id": f"qv{i}", "measure": f"q{i}", "events": [
+        {"id": f"qe{i}x{k}", "dur": [1, 4], "notes": [{"id": f"qn{i}x{k}", "step": "C", "alter": 0, "octave": 5}]} for k in range(4)]} for i in range(300)])
+    other = page.context.new_page()
+    other.on("dialog", lambda dialog: dialog.accept())
+    other.goto(url)
+    other.set_input_files("#file", {"name": "long.mezzo", "mimeType": "application/json", "buffer": json.dumps(long).encode()})
+    other.wait_for_selector('[data-id="qe5x0"]')
+    times = other.evaluate("""() => ["n", "c", "d", "e", "f", "g"].map(key => {
+      const start = performance.now();
+      document.querySelector("#pages").dispatchEvent(new KeyboardEvent("keydown", {key, bubbles: true}));
+      document.body.getBoundingClientRect();
+      return Math.round(performance.now() - start);
+    })""")
+    print(f"a key in 301 measures: {times[1:]} ms")
+    assert sorted(times[1:])[2] < 250, times
+    other.close()
 
     # A pasted text fills one note for each syllable.
     click_note(score, 0)
@@ -589,7 +622,7 @@ def check_form(page, url, shot):
     choose(events[7])
     field("After this measure").select_option("system")
     score = saved()
-    assert score["version"] == 2
+    assert score["version"] == 3
     assert score["measures"][1] == {"id": measures[1], "repeatStart": True, "break": "system"}, score["measures"]
     assert [m.get("ending") for m in score["measures"]] == [None, None, [1, 2], [1, 2]]
     assert score["measures"][3]["repeatEnd"] == 3

@@ -2,17 +2,17 @@
 // Fields are built once for each kind of selection and then refreshed in
 // place, so keyboard focus survives every change.
 import {fraction} from "../model/fraction.js";
-import {ARTICULATIONS, PAGE_SIZES, SYSTEM_LAYERS, TEXT_ROLES} from "../model/document.js";
+import {ARTICULATIONS, ORNAMENTS, PAGE_SIZES, SYSTEM_LAYERS, TEXT_ROLES} from "../model/document.js";
 import {clefFinder, measureContexts, staffList} from "../model/music.js";
 import {planEvent} from "../layout/music/cells.js";
 import {dynamicSign} from "../layout/music/marks.js";
-import {boxOf, boxOfAll, drawEvents} from "../layout/music/shapes.js";
+import {articulationGlyph, boxOf, boxOfAll, drawEvents} from "../layout/music/shapes.js";
 import {glyph} from "../layout/scene.js";
 import {draw, treeToElement} from "../render/svg.js";
 import {addLayer, ENSEMBLES, ensembleOf, findItem, moveLayer, reanchor, removeLayer, setEnsemble,
   setItems, TEXT_PRESETS} from "./commands.js";
 import {DURATIONS, TUPLETS} from "./note-input.js";
-import {deleteSigns, DYNAMICS, findSign, fingeringOf, markOf, setFingering, setMark, setOffset, setSide, setSignText, setTempo,
+import {deleteSigns, DYNAMICS, findSign, fingeringOf, markOf, setFingering, setMark, setOffset, setOnNotes, setSide, setSignText, setTempo,
   tempoOf, toggleArticulation, toggleHairpin, toggleSlur} from "./signs.js";
 import {addMeasures, clearMeasure, deleteMeasure, insertMeasure, parseEnding, rebar, setBarline, setBreak, setClef, setEnding, setKey,
   setLength, setRepeatEnd, setRepeatStart, setTime} from "./measures.js";
@@ -112,7 +112,9 @@ function pageSections(app) {
       number("Staff height (mm)", ["style", "staffHeight"], {min: 2, max: 40}),
       number("Between staves", ["style", "staffDistance"]),
       number("Between systems", ["style", "systemDistance"]),
-      number("Below header", ["style", "headerGap"])),
+      number("Below header", ["style", "headerGap"]),
+      field({label: "Join empty measures in one rest", kind: "check", wide: true, get: () => Boolean(app.document.style.multiRests),
+        set: value => app.commit("Join empty measures", [{op: "set", path: ["style", "multiRests"], value}])})),
   ];
 }
 
@@ -169,7 +171,7 @@ function noteSection(app) {
   const {input} = app;
   const notes = () => input.targets.flatMap(id => {
     const found = locate(app.document, id);
-    return found?.note ? [found.note] : found?.event.notes ?? [];
+    return found?.note ? [found.note] : (found?.grace?.value ?? found?.event)?.notes ?? [];
   });
   const alterIs = alter => () => notes().some(note => note.alter === alter);
   const hasNotes = () => notes().length > 0;
@@ -198,9 +200,8 @@ function noteSection(app) {
       get: () => input.tuplet?.join("/") ?? "", set: value => input.setTuplet(value ? pair(value) : null)})] : []));
 }
 
-const SIGN_GLYPHS = {staccato: "articStaccatoAbove", tenuto: "articTenutoAbove", accent: "articAccentAbove", marcato: "articMarcatoAbove", fermata: "fermataAbove"};
-const SIGN_KEYS = {staccato: "Shift+S", tenuto: "Shift+N", accent: "Shift+V", marcato: "Shift+O"};
-const capital = text => text[0].toUpperCase() + text.slice(1);
+const SIGN_KEYS = {staccato: "Shift+S", tenuto: "Shift+N", accent: "Shift+V", marcato: "Shift+O", trill: "Shift+T"};
+const capital = text => text[0].toUpperCase() + text.slice(1).replace("-", " ");
 const inPlace = item => [[item], boxOf(item)];
 
 function signsSection(app) {
@@ -208,14 +209,24 @@ function signsSection(app) {
   const events = () => targets().map(id => locate(app.document, id).event);
   const change = (label, make) => app.attempt(() => app.commit(label, make()));
   const some = () => targets().length > 0;
+  const hasNotes = () => events().some(event => event.notes);
   const one = () => new Set(events().map(event => event.id)).size === 1;
   const span = (type, label) => () => change(label, () => type === "slur" ? toggleSlur(app.document, targets()) : toggleHairpin(app.document, targets(), type));
   const mark = (type, id) => id ? markOf(app.document, type, id)?.text : undefined;
   return section("Signs",
-    buttons("articulations", ARTICULATIONS.map(name => ({
-      content: icon(...inPlace(glyph(SIGN_GLYPHS[name], 0, 0, 1)), 2.6), label: capital(name) + (SIGN_KEYS[name] ? ` (${SIGN_KEYS[name]})` : ""),
+    ...[ARTICULATIONS.filter(name => !ORNAMENTS.includes(name)), ORNAMENTS].map(names => buttons("articulations", names.map(name => ({
+      content: icon(...inPlace(glyph(articulationGlyph(name), 0, 0, 1)), 2.6, names === ORNAMENTS ? 3.1 : 2.6), label: capital(name) + (SIGN_KEYS[name] ? ` (${SIGN_KEYS[name]})` : ""),
       run: () => change("Articulation", () => toggleArticulation(app.document, targets(), name)),
-      pressed: () => events().some(event => event.articulations?.includes(name)), enabled: some}))),
+      pressed: () => events().some(event => event.articulations?.includes(name)), enabled: some})))),
+    buttons("graces", [
+      {content: "Grace", label: "Short grace note, with a stroke, before the note (/)", run: () => app.addGrace({slash: true}), enabled: hasNotes},
+      {content: "Long grace", label: "Grace note without a stroke, before the note", run: () => app.addGrace({}), enabled: hasNotes},
+      {content: "After", label: "Grace note after the note, such as the end of a trill", run: () => app.addGrace({list: "after", dur: [1, 16]}), enabled: hasNotes},
+      {content: "Trill line", label: "Wavy line to the end of the note", enabled: hasNotes, pressed: () => events().some(event => event.trillLine),
+        run: () => change("Trill line", () => setOnNotes(app.document, targets(), "trillLine", events().every(event => event.trillLine) ? null : true))}]),
+    field({label: "Tremolo", kind: "select", wide: true, enabled: hasNotes,
+      options: () => [["", "None"], ...["eighths", "sixteenths", "32nds", "64ths"].map((name, i) => [String(i + 1), `${i + 1} stroke${i ? "s" : ""}: ${name}`])],
+      get: () => String(events()[0]?.tremolo ?? ""), set: value => change("Tremolo", () => setOnNotes(app.document, targets(), "tremolo", value ? Number(value) : null))}),
     buttons("dynamics", DYNAMICS.map(name => {
       const items = dynamicSign(name, 0, 0);
       return {content: icon(items, boxOfAll(items), 2.8, 4.6), label: `Dynamic ${name}`, enabled: some,

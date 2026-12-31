@@ -1,7 +1,7 @@
 # Handover
 
 Where development stopped, and what someone needs to start again without the
-conversations that led here. State of 30 December 2026, version 0.9.0. Update this
+conversations that led here. State of 31 December 2026, version 0.10.0. Update this
 file at the end of every block of work.
 
 ## Where things stand
@@ -11,10 +11,12 @@ the one before. Block 1, `phase-4-editing`: clipboard, transposition, notes move
 ends of slurs and hairpins. Block 2, `phase-4-form`:
 repeats, endings, clef changes, warnings at the end of a system, music that flows
 into new measures, breaks over the whole piece. Block 3, `phase-4-exchange`: MusicXML,
-PDF, SVG, parts, saving over the opened file. Nothing is half finished: the tests
-pass and the documents match the code. Two things can come next: phase 5 of the
-[implementation plan](IMPLEMENTATION-PLAN.md), or the review in depth that the owner
-wants once the features are in, the placing of all the graphic elements included.
+PDF, SVG, parts, saving over the opened file. A review of version 0.9.0 with 654 real
+scores followed on `phase-4-review`: quick note entry in long scores, pages that are
+better filled, hairpins tied to time, grace notes, ornaments, joined rests. Nothing is half finished: the tests
+pass and the documents match the code. The owner is reviewing the editor, the placing
+of all the graphic elements included: his remarks come first, then phase 5 of the
+[implementation plan](IMPLEMENTATION-PLAN.md).
 
 Read in this order: this file, the [design](DESIGN.md), the plan, then the
 [file format](FILE-FORMAT.md) when the document changes.
@@ -28,12 +30,15 @@ Read in this order: this file, the [design](DESIGN.md), the plan, then the
   commit for each step; the owner pushes and merges.
 - The GRAFITE folder on the owner's Mac is a reference for look and conventions,
   read-only.
-- MuseScore is the reference for MusicXML. The owner will bring real files later.
+- MuseScore is the reference for MusicXML.
+- Real scores for tests stay on the owner's Mac, in `local/musicxml`, which git ignores.
+  Nothing in `local/` may reach the repository.
 - Extracted parts are not linked to the score.
 - The licence is the LGPL 2.1, the same as GRAFITE.
 - Chrome on macOS is the reference browser. The owner will check Firefox, on
   macOS and Linux, later. Safari is not planned for now.
-- MIDI and quantisation come last, in phase 5.
+- MIDI comes last, in phase 5: importing files only. Quantisation belongs to GRAFITE,
+  whose quantised streams could use the same import.
 - Work goes on in blocks. Each ends with tests, updated documents and a short
   report with the known limits and a proposal for the next block. The owner tries
   it and gives the go-ahead.
@@ -69,7 +74,8 @@ Read in this order: this file, the [design](DESIGN.md), the plan, then the
 | How two voices share a staff | `web/layout/music/cells.js` |
 | Distances and rods | `web/layout/music/spacing.js` |
 | System breaks | `breakSystems` in `web/layout/music/systems.js` |
-| Where signs go | `web/layout/music/marks.js` |
+| Where signs go | `web/layout/music/marks.js`; articulations and ornaments in `shapes.js` |
+| Grace notes | `interpretGraces` in `interpret.js`, `planGraces` in `cells.js`; `addGrace` in `web/editor/notes.js` |
 | Page breaks | `paginate` in `web/layout/layout.js` |
 | MusicXML | `web/exchange/`; reading and writing are separate files |
 | PDF | `web/render/pdf.js` |
@@ -82,17 +88,21 @@ Read in this order: this file, the [design](DESIGN.md), the plan, then the
 ```sh
 npm test
 python3 tests/browser/check.py --chrome PATH --shots DIR
+node tools/check_corpus.mjs --write
 python3 tools/compare_verovio.py web/samples/small-waltz.mezzo DIR --chrome PATH
 ```
 
-1. `npm test`: 127 Node tests and 4 Python tests. If an intended change moves
+1. `npm test`: 136 Node tests and 4 Python tests. If an intended change moves
    things, regenerate `tests/golden` and look at the difference. Samples that
    should not change must keep the same reference scene.
-2. The browser check drives the real editor in Chrome. Look at the pictures too.
+2. The browser check drives the real editor in Chrome. Look at the pictures too. It
+   also measures how long a key takes in a score of 301 measures.
 3. For new signs or spacing, raise the number of rounds of the last test in
-   `tests/signs.test.js` from 60 to 3000 for one run: rare collisions show up only
+   `tests/signs.test.js` from 60 to 1500 for one run: rare collisions show up only
    there. Slurs are outside that test and need the eye.
-4. Compare a page with Verovio. It is a second opinion, not a target.
+4. The corpus check reads, lays out and exports the real scores in `local/musicxml` in
+   one or two minutes. Compare its report with the one of the version before.
+5. Compare a page with Verovio. It is a second opinion, not a target.
 
 ## Things learned the hard way
 
@@ -109,6 +119,13 @@ python3 tools/compare_verovio.py web/samples/small-waltz.mezzo DIR --chrome PATH
 - The top bar is almost full at 1400 pixels. When it wraps, the pages jump.
 - Ids of removed elements are free again. A command that removes something, writes
   music and then puts it back must give it a new id.
+- Measure whole commands in the browser, not the layout alone. The panels once worked
+  out every place of the score again at each key. What follows from a document is now
+  remembered for that document: see `remembered` in `web/model/music.js`.
+- A grace note has ids of its own. Code that lists the ids of an event must use
+  `namesIn`; `locate` finds the event a grace note belongs to.
+- Slur numbers in MusicXML must be free both in time and in the order of the file,
+  where one staff follows the other.
 - Undo needs no inverse operations: the history keeps the document before and
   after.
 - Regenerating the fonts needs files that are not here: Bravura.otf and its
@@ -125,7 +142,7 @@ python3 tools/compare_verovio.py web/samples/small-waltz.mezzo DIR --chrome PATH
 
 - Printing was measured only in Chrome (99.998 mm for 100 mm). Firefox needs a
   run of the **Print check** sample.
-- Layout takes about 50 to 100 ms for 500 measures, up from 40 to 60 before the
-  signs. Measure again after phase 4; laying out only the systems that changed is
-  the next step if editing feels slow.
+- A key takes about 30 ms in a piano piece of three pages and 170 ms in a quartet of
+  26 pages, nearly all of it layout. Laying out only the systems that changed is the
+  next step if that feels slow.
 - The limits of each phase are listed in the implementation plan.

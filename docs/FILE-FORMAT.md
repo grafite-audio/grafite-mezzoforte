@@ -1,4 +1,4 @@
-# The `.mezzo` file format, version 2
+# The `.mezzo` file format, version 3
 
 A `.mezzo` file is UTF-8 JSON. `web/model/document.js` validates it;
 `web/samples` has examples. Unknown fields are kept.
@@ -6,7 +6,7 @@ A `.mezzo` file is UTF-8 JSON. `web/model/document.js` validates it;
 ```json
 {
   "format": "grafite.mezzoforte",
-  "version": 2,
+  "version": 3,
   "page": {
     "width": 210, "height": 297,
     "margins": {"top": 15, "right": 15, "bottom": 15, "left": 15},
@@ -51,6 +51,7 @@ A `.mezzo` file is UTF-8 JSON. `web/model/document.js` validates it;
 | `style.staffDistance` | Gap between the staves of a system |
 | `style.systemDistance` | Minimum gap between systems |
 | `style.headerGap` | Gap between the title block and the first system |
+| `style.multiRests` | Optional: `true` draws neighbouring empty measures as one rest with a number |
 | `style.partNames` | Optional: `none` (default), `first` (on the first system) or `all` (on every system, short names after the first) |
 
 ### `layers`
@@ -119,21 +120,21 @@ draws the first two.
 | `tuplet` | Name shared by the events of one tuplet, which must follow each other and have the same `ratio` |
 | `count` | Number printed on the tuplet. Without it, the second number of the ratio |
 | `notes` | One note, or several for a chord. `step` A to G, `alter` -2 to 2, `octave` with C4 as middle C |
-| `articulations` | Any of `staccato`, `tenuto`, `accent`, `marcato`, `fermata`, each once |
+| `articulations` | Any of `staccato`, `tenuto`, `accent`, `marcato`, `trill`, `short-trill`, `mordent`, `turn`, `inverted-turn`, `fermata`, each once. A `mordent` goes to the note below and has a stroke, a `short-trill` goes to the note above |
+| `trillLine` | `true` for a wavy line to the end of the note |
+| `tremolo` | 1 to 4 strokes on the stem |
+| `grace`, `after` | Lists of grace notes before and after the notes, in the order in which they sound. Each has `id`, `dur`, `notes` and optionally `slash`. They take no time of the measure. Rests have none |
 | `lyrics` | List of syllables: `verse` from 1 to 20, `text`, and optionally `hyphen` (the word goes on) or `extend` (the syllable is held). Members have no `id` |
 | `notes[].fingering` | Up to 5 characters |
 | `hidden` | `true` for a rest that is not drawn and takes no space |
 | `rest` | `true`, or `"measure"` for a whole-measure rest without `dur` |
 
-MIDI import will add an optional `performed` field with the original start,
-length and velocity, so a piece can be quantised again.
-
 ### `spans`
 
-`tie`, `slur`, `crescendo` or `diminuendo`, from one event or note to another. A
+`tie` or `slur`, from one event or note to another; grace notes count too. A
 tie joins two notes, by their own ids, of the same pitch; a tied chord has one tie
 for each note. Slurs may have a `side`, `up` or `down`, instead of the automatic one.
-Slurs and hairpins may have an `offset`.
+Slurs may have an `offset`.
 
 ### `marks`
 
@@ -147,6 +148,7 @@ are when notes change.
 | `direction` | `text`, such as `dolce` |
 | `chord` | `text`, such as `Bb7` or `F#m/A` |
 | `tempo` | `text`, or `beat` (a duration) with `bpm`, or all three |
+| `crescendo`, `diminuendo` | `until`: the moment where the hairpin ends, with its own `measure` and `onset`. An end at a barline belongs to the measure before it |
 
 `offset`, with `dx` and `dy` in staff spaces, moves a mark or a span away from its
 automatic place. Positive is right and down.
@@ -155,6 +157,10 @@ automatic place. Positive is right and down.
 
 Version 2 added repeats, endings, clef changes and breaks. Files of version 1 are
 read as they are and saved as version 2.
+
+Version 3 made hairpins marks with a start and an end in time, and added grace notes,
+ornaments, tremolos and joined rests. A hairpin of an older file goes from the start
+of its first event to the end of its second one.
 
 A change that older code would misread raises `version` and adds a migration in
 `web/model/document.js`. Files from a newer version are refused with a clear

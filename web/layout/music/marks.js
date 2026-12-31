@@ -323,7 +323,7 @@ export function drawMarks(system, rows, {spans, marks, orderOf, indexOf, lyricSt
       for (let i = 0; i < own.length; i++) {
         if (!own[i].event.event.trillLine) continue;
         const first = own[i], sign = first.drawing.items.find(item => item.name === "ornamentTrill");
-        const goesOn = ({event}, next) => next?.trillLine && !next.grace && !event.event.after && !next.articulations?.includes("trill");
+        const goesOn = ({event}, next) => next?.trillLine && next.notes[0].step === event.event.notes[0].step && next.notes[0].octave === event.event.notes[0].octave && !next.grace && !event.event.after && !next.articulations?.includes("trill");
         while (goesOn(own[i], own[i + 1]?.event.event)) i++;
         const x1 = sign ? sign.x + ornamentTrill.bbox[2] + 0.2 : first.x;
         // It ends before what comes next, and before notes of the other voice at its height.

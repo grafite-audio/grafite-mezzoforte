@@ -2,6 +2,7 @@
 // for each voice. It decides where heads, accidentals and dots go, so that
 // nothing overlaps. Lengths are staff spaces from the origin of the column.
 import font from "../../data/music-font.js";
+import {ORNAMENTS} from "../../model/document.js";
 
 const {defaults, glyphs} = font;
 export const STEM = defaults.stemThickness;
@@ -11,6 +12,7 @@ const FLAG_GAP = 0.3;      // the tail of a flag needs more air than a head
 const VOICE_GAP = 0.15;    // between heads of voices that cannot share a column
 export const GRACE_SIZE = 0.65;
 const GRACE_GAP = 0.35;    // between grace notes, and before the main one
+const ORNAMENT_REACH = Math.max(...["Trill", "ShortTrill", "Mordent"].map(name => glyphs[`ornament${name}`].bbox[2])) / 2 - glyphs.noteheadBlack.bbox[2] / 2;
 const RESTS = {"2/1": "restDoubleWhole", "1/1": "restWhole", "1/2": "restHalf", "1/4": "restQuarter",
   "1/8": "rest8th", "1/16": "rest16th", "1/32": "rest32nd", "1/64": "rest64th", "1/128": "rest128th", "1/256": "rest256th"};
 
@@ -144,6 +146,8 @@ export function planCell(events) {
     return {event, name, width, dots, position, omitted: same && event === silent[1]};
   });
   for (const plan of plans) plan.right = right;
+  // An ornament over the note is wider than the head.
+  if (sounding.some(({event: {event, grace}}) => grace?.length && event.articulations?.some(name => ORNAMENTS.includes(name)))) left = Math.max(left, ORNAMENT_REACH);
   // Grace notes stand before everything else, or after it.
   const small = sounding.map(({event}) => ({before: planGraces(event.grace ?? []), after: planGraces(event.after ?? [])}));
   for (const side of ["before", "after"]) if (small.length === 2) standAside(...small.map(item => item[side]));

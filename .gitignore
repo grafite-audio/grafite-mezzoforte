@@ -2,3 +2,5 @@
 __pycache__/
 *.pyc
 node_modules/
+# Scores for local tests, see tools/check_corpus.mjs
+local/

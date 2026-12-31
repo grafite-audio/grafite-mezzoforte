@@ -162,6 +162,29 @@ export function interpret(document) {
   return {staves, measures, ties, warnings};
 }
 
+// Runs of empty measures that one sign can stand for: [{from, to}], both
+// included. Nothing may begin, change or be written inside one.
+export function restRuns(document, measures) {
+  if (!document.style.multiRests) return [];
+  const order = new Map(measures.map(({id}, i) => [id, i])), marked = new Set();
+  for (const {measure, until} of document.marks ?? [])
+    for (let i = order.get(measure); i <= order.get(until?.measure ?? measure); i++) marked.add(i);
+  const silent = ({events}) => events.every(({event}) => event.rest === "measure" && !event.articulations);
+  const isEmpty = (measure, i) => !marked.has(i) && !measure.measure.length && !measure.measure.ending &&
+    measure.clefs.every(({inside}) => !inside.length) && measure.staves.every(staff => staff.voices.every(silent));
+  const goesOn = (a, b) => !b.showTime && !b.showKey && !b.measure.repeatStart && !a.measure.repeatEnd && !a.measure.break &&
+    (a.measure.barline ?? "single") === "single" && a.clefs.every(({next}) => !next);
+  const runs = [];
+  for (let from = 0; from < measures.length; from++) {
+    let to = from;
+    if (!isEmpty(measures[from], from)) continue;
+    while (measures[to + 1] && isEmpty(measures[to + 1], to + 1) && goesOn(measures[to], measures[to + 1])) to++;
+    if (to > from) runs.push({from, to});
+    from = to;
+  }
+  return runs;
+}
+
 // Which way a lone short beam points: towards the note it completes a beat with.
 export function stubPointsRight(event) {
   const position = event.beam.indexOf(event);

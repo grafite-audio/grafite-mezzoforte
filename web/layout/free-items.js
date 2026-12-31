@@ -40,3 +40,11 @@ export function headerBottom(document) {
     });
   return bottoms.length ? Math.max(...bottoms) : null;
 }
+
+// The highest point of the texts at the foot of a page, or null without any.
+export function footerTop(document, page) {
+  const tops = document.freeItems
+    .filter(item => item.role === "copyright" && item.anchor.v === "margin-bottom" && isOnPage(item, page) && item.text.trim() !== "")
+    .map(item => placeText(item, document.page).box[1]);
+  return tops.length ? Math.min(...tops) : null;
+}

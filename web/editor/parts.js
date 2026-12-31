@@ -22,7 +22,7 @@ export function extractPart(document, id) {
   const freeItems = document.freeItems.filter(item => item.role !== "free" && (item.page === 1 || item.page === "all"));
   if (part.name.trim()) freeItems.push({id: nextId(document, "t"), type: "text", role: "free", text: part.name.trim(), layer: "text", page: 1,
     anchor: {h: "margin-left", v: "margin-top", dx: 0, dy: 0}, font: {size: 13}});
-  return {...rest, style: {...document.style, partNames: "none"}, parts: [part], voices, freeItems,
+  return {...rest, style: {...document.style, partNames: "none", multiRests: true}, parts: [part], voices, freeItems,
     spans: document.spans.filter(span => present.has(span.from) && present.has(span.to)),
     // Breaks that suit the score do not suit a part.
     measures: document.measures.map(({break: _, ...measure}) => measure),

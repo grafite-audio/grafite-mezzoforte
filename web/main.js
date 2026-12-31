@@ -1,7 +1,7 @@
 // The Mezzoforte editor: state, commands and keyboard.
 import {createDocument, parseDocument} from "./model/document.js";
 import {History} from "./model/history.js";
-import {measureContexts} from "./model/music.js";
+import {measureContexts, soundsOf} from "./model/music.js";
 import {layoutDocument} from "./layout/layout.js";
 import {deleteItems, findItem, insertItem, kindOf, moveItems, musicIsOpen, newText, selectableIds, setItems, TEXT_PRESETS}
   from "./editor/commands.js";
@@ -10,7 +10,7 @@ import {canWriteFiles, claimRecovery, exportScore, fileName, loadFonts, pickFile
   from "./editor/files.js";
 import {itemsOn, keepOnPage, selectedOn, union} from "./editor/geometry.js";
 import {DURATIONS, NoteInput} from "./editor/note-input.js";
-import {deleteEvents, durationName, eventIds, locate} from "./editor/notes.js";
+import {addGrace, deleteEvents, durationName, eventIds, locate} from "./editor/notes.js";
 import {moveNotes} from "./editor/move.js";
 import {clearMeasure} from "./editor/measures.js";
 import {createLayers, createProperties} from "./editor/panels.js";
@@ -83,7 +83,10 @@ const app = {
     app.showPage = false;
     message = "";
     app.drawSelection(marks);
-    if (app.selectionKind === "note") app.input.follow(locate(app.document, ids.at(-1))?.event);
+    if (app.selectionKind === "note") {
+      const found = locate(app.document, ids.at(-1));
+      app.input.follow(found?.grace?.value ?? found?.event);
+    }
     properties();
     showStatus();
   },
@@ -112,6 +115,13 @@ const app = {
       if (!app.commit("Move notes", operations)) return;
       app.select(ids);
       if (lost) fail(`${lost} slur${lost === 1 ? " was" : "s were"} removed: both ends must stay on one staff.`);
+    });
+  },
+  // Adds a grace note and selects it, so that the arrows give it its pitch.
+  addGrace(options) {
+    app.attempt(() => {
+      const {operations, ids} = addGrace(app.document, app.input.targets, options);
+      if (app.commit("Add grace note", operations) && !app.input.active) app.select(ids);
     });
   },
   // Moves the "from" or "to" end of the selected slurs and hairpins.
@@ -217,9 +227,10 @@ function describe() {
   const text = findItem(app.document, first);
   if (more.length) return `${text ? app.selection.length : eventIds(app.document, app.selection).length} ${text ? "texts" : "notes"} selected`;
   if (text) return `${TEXT_PRESETS[text.role].label}: ${text.text.split("\n")[0]}`;
-  const {event, context, track, note: single} = locate(app.document, first);
+  const {event: main, grace, context, track, note: single} = locate(app.document, first);
+  const event = grace?.value ?? main;
   const pitches = (single ? [single] : event.notes ?? []).map(note => note.step + SIGNS[note.alter] + note.octave).join(" ");
-  return `${pitches || "Rest"} · ${event.dur ? durationName(event.dur) : "whole measure"} · measure ${context.number}${track.voice > 1 ? `, voice ${track.voice}` : ""}`;
+  return `${grace ? "Grace note " : ""}${pitches || "Rest"} · ${event.dur ? durationName(event.dur) : "whole measure"} · measure ${context.number}${track.voice > 1 ? `, voice ${track.voice}` : ""}`;
 }
 
 function saveRecovery() {
@@ -340,10 +351,10 @@ function zoomStep(direction) {
 }
 
 function selectNeighbour(step) {
-  const {event: current, track} = locate(app.document, app.selection.at(-1));
+  const {event: main, grace, track} = locate(app.document, app.selection.at(-1)), current = grace?.value ?? main;
   const ids = app.document.measures.flatMap(({id}) => {
     return app.document.voices.find(voice => voice.measure === id && voice.staff === track.staff && voice.voice === track.voice)?.events ?? [];
-  }).map(event => event.id);
+  }).flatMap(soundsOf).map(event => event.id);
   const next = ids[ids.indexOf(current.id) + step];
   if (!next) return;
   app.select([next]);
@@ -351,13 +362,14 @@ function selectNeighbour(step) {
 }
 
 // Keys for signs on the selected notes, or on the last one written.
-const ARTICULATION_KEYS = {s: "staccato", v: "accent", n: "tenuto", o: "marcato"};
+const ARTICULATION_KEYS = {t: "trill", s: "staccato", v: "accent", n: "tenuto", o: "marcato"};
 function signKey(event, key) {
   const ids = app.input.targets;
   const change = (label, make) => { app.attempt(() => app.commit(label, make(app.document, ids))); return true; };
   const span = type => change(type === "slur" ? "Slur" : "Hairpin", (score, wanted) => type === "slur" ? toggleSlur(score, wanted) : toggleHairpin(score, wanted, type));
   if (event.shiftKey && ARTICULATION_KEYS[key]) return change("Articulation", (score, wanted) => toggleArticulation(score, wanted, ARTICULATION_KEYS[key]));
   if (key === "<" || key === ">") return !app.input.active && span(key === "<" ? "crescendo" : "diminuendo");
+  if (key === "/") { app.addGrace({slash: true}); return true; }
   if (event.shiftKey) return false;
   if (key === "s") { if (app.input.active) app.input.slur(); else span("slur"); return true; }
   if (key !== "l" && key !== "h") return false;

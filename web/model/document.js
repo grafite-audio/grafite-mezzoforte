@@ -122,6 +122,7 @@ export function validateDocument(doc) {
         "must be between 0 and 200 mm");
   }
 
+  check([undefined, true, false].includes(style?.multiRests), "style.multiRests", "must be true or false");
   check([undefined, "none", "first", "all"].includes(style?.partNames), "style.partNames", 'must be "none", "first" or "all"');
 
   const isLabel = (value, longest) => typeof value === "string" && value.trim() !== "" && value.length <= longest;

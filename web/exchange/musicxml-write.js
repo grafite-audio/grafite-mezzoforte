@@ -3,7 +3,7 @@
 // second, titles are in <work>, and no page positions are given for texts.
 import {compare, notated, subtract} from "../model/fraction.js";
 import {clefFinder, soundsOf, staffList, timeline, voiceFinder} from "../model/music.js";
-import {interpret, stubPointsRight} from "../layout/music/interpret.js";
+import {interpret, restRuns, stubPointsRight} from "../layout/music/interpret.js";
 import {readChord} from "./chords.js";
 import {el, writeXml} from "./xml.js";
 
@@ -57,6 +57,7 @@ const byRole = (document, role) => document.freeItems.find(item => item.role ===
 
 export function writeMusicXml(document) {
   const {measures, ties} = interpret(document);
+  const longRests = new Map(restRuns(document, measures).map(({from, to}) => [from, to - from + 1]));
   const staves = staffList(document), find = voiceFinder(document), clefs = clefFinder(document);
   const marks = document.marks ?? [];
   const tieStarts = new Set(ties.map(tie => tie.from)), tieStops = new Set(ties.map(tie => tie.to));
@@ -109,7 +110,8 @@ export function writeMusicXml(document) {
       const clef = (row, name) => el("clef", {number: row - first + 1}, el("sign", {}, CLEFS[name][0]), CLEFS[name][1] && el("line", {}, CLEFS[name][1]));
       const attributes = [!index && el("divisions", {}, divisions), (!index || measure.showKey) && el("key", {}, el("fifths", {}, measure.key)),
         measure.showTime && el("time", {}, el("beats", {}, measure.time[0]), el("beat-type", {}, measure.time[1])),
-        !index && rows.length > 1 && el("staves", {}, rows.length), ...changed.map(row => clef(row, clefsHere[row].start))].filter(Boolean);
+        !index && rows.length > 1 && el("staves", {}, rows.length), ...changed.map(row => clef(row, clefsHere[row].start)),
+        longRests.has(index) && el("measure-style", {}, el("multiple-rest", {}, longRests.get(index)))].filter(Boolean);
       if (attributes.length) items.push(el("attributes", {}, ...attributes));
 
       let cursor = ZERO;
