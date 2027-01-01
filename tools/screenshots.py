@@ -209,6 +209,29 @@ def guide_pictures(window):
     editor.picture("guide/measures", (0, 55, 1075, 500))
     editor.close()
 
+    editor = window("small-waltz")
+    x, y, width, height = editor.box('.page [data-id="s1"]')
+    # Beside the notes of the second measure and of the fourth, which has the menu.
+    editor.page.mouse.click(x + width * 0.31, y - 12)
+    for _ in range(2):
+        editor.type("Shift+ArrowRight")
+    editor.page.mouse.click(x + width * 0.72, y + height + 12, button="right")
+    editor.picture("guide/menu", (212, 180, 1148, 480))
+    assert "Measures 2 to 4" in editor.page.inner_text("#selection"), editor.page.inner_text("#selection")
+    editor.close()
+
+    editor = window("small-waltz")
+    for sample in ("twinkle", "ode-to-joy"):
+        editor.page.evaluate("document.querySelector('[data-command=new]').click()")
+        editor.page.select_option("#start-sample", sample)
+        editor.page.wait_for_timeout(400)
+    editor.click_note("e1")
+    editor.type("ArrowUp")
+    editor.type("Alt+PageUp")
+    editor.page.wait_for_timeout(200)
+    editor.picture("guide/scores", (0, 0, 1360, 420))
+    editor.close()
+
     editor = window()
     editor.page.click("[data-template=quartet]")
     editor.page.click("#start-create")

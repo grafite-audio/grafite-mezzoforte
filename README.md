@@ -35,6 +35,9 @@ as you go: spacing, beams, slurs and line breaks take care of themselves.
 - **Complete pages.** Two voices on each staff, chords, tuplets, grace notes, slurs, dynamics,
   articulations, ornaments, fingering, lyrics, chord symbols, repeats and endings.
 - **Any ensemble.** Add, move and remove instruments at any time, and print their parts.
+- **Easy to rework.** Copy, cut and insert whole measures between the others, and find what you can
+  do on a right click.
+- **Several scores at once.** Each in its tab, with notes and measures to copy from one to the other.
 - **MIDI.** Open a MIDI file as a score, with a choice of tracks and hands, or play the notes on
   your keyboard one step at a time.
 - **At home with other programs.** Reads and writes MusicXML, and writes PDF, SVG and PNG.

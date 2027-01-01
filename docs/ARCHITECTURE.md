@@ -284,6 +284,10 @@ holds the document, the mode and the view.**
   opens the first one. Its name never changes, and with nothing selected it says what to do.
 - **Modes** are two buttons that always show which one is on. A click on a duration with
   nothing selected starts writing.
+- **The menu of the right button** (`context-menu.js`) repeats commands that are elsewhere, each
+  with its key, so it also teaches the keys. The click first selects what is under the
+  pointer, unless it is selected already. Pasting from the menu has to read the clipboard, which the browser
+  may refuse; then it pastes what was copied in the same window.
 - **Playing and recording** have their place in the top bar, switched off for now.
 - **The help** is a window without a lock on the rest, so it can stay open while writing.
 - **Templates** (`templates.js`) are functions that build a score, not files, so the choices
@@ -306,10 +310,13 @@ screen, takes all the keys for itself and asks the browser to keep the screen on
 | Gesture | Effect |
 | --- | --- |
 | Click, Shift+click, rubber band | Select, add, select an area |
+| Click beside the notes, Shift+click | Choose a measure, more measures |
+| Right click | Select what is there and show its menu |
 | Drag | Move; snaps to margins and centre, Alt turns snapping off |
 | Arrows, Shift+arrows | Move by 0.5 mm or 5 mm; repeated moves are one undo step |
 | Double click, Enter | Edit in place; Ctrl/Cmd+Enter or a click elsewhere confirms, Esc cancels |
 | T, then a click | Place free text |
+| Alt+Page Up, Alt+Page Down | Score before, after |
 | J, K | Next, previous text |
 | Delete | Delete |
 | Ctrl/Cmd+wheel, +, -, 0 | Zoom at the pointer, in, out, 100% |

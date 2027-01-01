@@ -23,7 +23,9 @@ note entry in long scores, pages that are better filled, hairpins tied to time, 
 ornaments, joined rests. Phase 5 changed the window: palettes, tabs, modes, help, templates,
 views, full screen, instruments that change at any time, MIDI files and keyboards, and a review
 of graphic placement on real pages. Phase 6 began with the name, the logo and the documents, in the form that the tools of
-GRAFITE share, and a Python package that pip and pipx install from GitHub. The user guide has pictures and a first score to write. Nothing is half finished: the tests pass and the documents match the code.
+GRAFITE share, and a Python package that pip and pipx install from GitHub. The user guide has pictures and a first score to write.
+Versions 0.20.0 to 0.22.0 added whole measures that can be cut and inserted, the menu of the right button, and several scores open
+in tabs. Nothing is half finished: the tests pass and the documents match the code.
 
 ## Known gaps
 

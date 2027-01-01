@@ -33,7 +33,9 @@ On a Mac, **Ctrl** in this guide is the **Cmd** key, and **Alt** is **Option**.
 
 In the top bar, beside **Write**, is the button of the [MIDI keyboard](#midi). The buttons to play and
 record do nothing yet. **View** shows or hides the panels, arranges the pages one under the other, side
-by side or two at a time, and changes the zoom.
+by side or two at a time, and changes the zoom. With two or more [scores open](#several-scores), their
+tabs are in a row under the top bar. A [right click](#copy-move-and-transpose) shows what you can do with
+what is under the pointer.
 
 ## Your first score
 
@@ -106,7 +108,7 @@ need it.
 9. Press **N** or **Esc** to stop.
 
 The same keys change notes selected with a click. Click a measure beside its
-notes to change its time, key, clef or barline in the Measures palette.
+notes to change its time, key, clef or barline in the [Measures palette](#measures-clefs-and-repeats).
 
 <img src="../images/guide/voices.png" alt="Two voices on one staff, with chords and ties" width="620">
 
@@ -160,6 +162,8 @@ In scores with more staves, **Staves** in the Selection tab says whether all of 
 only the one you clicked. Between different scores, copied staves go from the one you clicked
 down; the others get rests.
 
+<img src="../images/guide/menu.png" alt="Three measures chosen in both staves, and the menu of the right button" width="900">
+
 <img src="../images/guide/measures.png" alt="The palette of the measures, for measure 2" width="900">
 
 ## Instruments
@@ -181,7 +185,7 @@ Mezzoforte may read the clipboard. If you say no, the menu pastes only what you 
 window; the keys always work.
 
 - **Ctrl+C**, **X** and **V** copy, cut and paste notes with their signs, also
-  between tabs. Pasted notes go to the insertion point, to the first selected note
+  from one score to another. Pasted notes go to the insertion point, to the first selected note
   or to the measure you clicked, and replace what is there. For whole
   measures, see [Measures, clefs and repeats](#measures-clefs-and-repeats).
 - **V** moves the selected notes to the other voice, **Alt+↑** and **Alt+↓** to the
@@ -204,6 +208,8 @@ window; the keys always work.
 
 **New…** and **Open…** put each score beside the others, in a tab under the top bar. The row of
 tabs is there only with two scores or more.
+
+<img src="../images/guide/scores.png" alt="Three scores open; the dot marks the one that is not saved" width="900">
 
 - Click a tab, or press **Alt+Page Down** and **Alt+Page Up**, to go from one to the other. Each
   score keeps its undo, its selection, its zoom and its place.
