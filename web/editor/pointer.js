@@ -133,6 +133,9 @@ export function attachPointer(app) {
       app.editText(item, index);
       return;
     }
+    // With Shift, chosen measures go on to the one that is clicked.
+    const slot = slotAt(view.scene.pages[index], x, y);
+    if (event.shiftKey && app.focus && slot) { app.focusOn(slot, true); return; }
     const hit = hitTest(view.scene.pages[index], x, y, selectableIds(app.document), SLACK / view.scale);
     let begin;
     if (hit) {
@@ -149,7 +152,6 @@ export function attachPointer(app) {
       const previous = event.shiftKey ? app.selection : [];
       if (previous.length) app.select(previous);
       else {
-        const slot = slotAt(view.scene.pages[index], x, y);
         app.focusOn(slot);
         if (slot) app.openPalette("measures");
       }

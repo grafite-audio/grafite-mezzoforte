@@ -2,6 +2,14 @@
 
 Public versions only. Until 1.0, anything may still change; scores written with an older version always open.
 
+## 0.20.0, not published yet
+
+- **Measures:** choose several with Shift and a click; copy and cut them in all staves, with clefs,
+  key, time and repeats; paste them over others or, with Ctrl/Cmd+Shift+V, between others.
+- Measures can be copied from one score to another.
+- **Changed:** a click beside the notes now chooses a measure in all staves. **Staves** in the
+  Selection tab goes back to one staff.
+
 ## 0.19.0, 31 December 2026
 
 - A folder ready for a web server, with [instructions](docs/guides/web-server.md) for Apache.

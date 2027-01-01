@@ -1,19 +1,19 @@
 # Development checkpoint
 
-Updated: 2026-12-31. The state of the work, for whoever takes it up next. Update it at the
+Updated: 2027-01-01. The state of the work, for whoever takes it up next. Update it at the
 end of every block. See the [roadmap](ROADMAP.md) for plans and the [index](INDEX.md) for the rest.
 
 | Item | Value |
 | --- | --- |
 | Repository | grafite-audio/grafite-mezzoforte |
-| Version | 0.19.0 |
+| Version | 0.20.0 on `develop`, to be tried by the owner |
 | `main` | 0.19.0, tried and approved by the owner on 2026-12-31 |
 | Web version | <https://grafite-audio.org/mezzoforte/>, from `main`, on the Apache server of the owner |
 | Phases | 0 to 5 done; playing and recording wait for GRAFITE. Phase 6, for everybody, has begun |
-| Checks | 160 Node tests, 8 Python tests, the browser check in Chrome on Linux, also on Apache 2.4, 654 real scores |
+| Checks | 168 Node tests, 8 Python tests, the browser check in Chrome on Linux, also on Apache 2.4, 654 real scores |
 | Tried by the owner | Chrome on macOS; MIDI files; an M-Audio Axiom 49 of the first generation |
 | Never tried | Installing on Windows, Firefox, a page-turning pedal, opening our MusicXML in MuseScore itself |
-| Next | The owner's list of small corrections |
+| Next | A menu on the right button, then tabs for several scores; the owner's list of small corrections |
 
 ## What is there
 

@@ -1,7 +1,7 @@
 // The Mezzoforte editor: state, commands and keyboard.
 import {parseDocument} from "./model/document.js";
 import {History} from "./model/history.js";
-import {measureContexts, soundsOf} from "./model/music.js";
+import {measureContexts, soundsOf, staffList} from "./model/music.js";
 import {layoutDocument} from "./layout/layout.js";
 import {deleteItems, findItem, insertItem, kindOf, moveItems, musicIsOpen, newText, selectableIds, setItems, TEXT_PRESETS}
   from "./editor/commands.js";
@@ -12,7 +12,8 @@ import {itemsOn, keepOnPage, selectedOn, union} from "./editor/geometry.js";
 import {DURATIONS, NoteInput} from "./editor/note-input.js";
 import {addGrace, deleteEvents, durationName, eventIds, locate} from "./editor/notes.js";
 import {moveNotes} from "./editor/move.js";
-import {clearMeasure} from "./editor/measures.js";
+import {clearMeasures, deleteMeasures} from "./editor/measures.js";
+import {copyMeasures, copyStretch, insertMeasures, overwriteMeasures, parseMeasures, serializeMeasures} from "./editor/measure-clipboard.js";
 import {createHelp, createMenus} from "./editor/menus.js";
 import {MidiKeyboard} from "./editor/midi-keyboard.js";
 import {createMidiWindow} from "./editor/midi-window.js";
@@ -44,7 +45,11 @@ let history = null, laidOut = null, name = null, target = null, saving = false, 
 const app = {
   view: new PageView($("pages")),
   selection: [],     // texts, notes or signs, never mixed
-  focus: null,       // {measure, staff} chosen by a click beside the notes
+  // Measures chosen by a click beside the notes: {measure, last, staff, anchor}.
+  // `measure` is the first, `anchor` the one that was clicked first.
+  focus: null,
+  allStaves: true,   // whether the chosen measures count in all staves or in one
+  copied: null,      // the measures copied last in this window, for the buttons
   placingText: false,
   palette: "notes",  // the group open on the left
   tab: "selection",  // the tab open on the right
@@ -60,6 +65,16 @@ const app = {
     if (app.selectionKind === "sign") return placeOfSign(app.document, last);
     const found = last ? locate(app.document, last) : null;
     return found ? {measure: found.context.id, staff: found.voice.staff, onset: found.onset} : app.focus;
+  },
+
+  get chosenMeasures() {
+    if (!app.focus) return [];
+    const ids = app.document.measures.map(({id}) => id);
+    return ids.slice(ids.indexOf(app.focus.measure), ids.indexOf(app.focus.last) + 1);
+  },
+  get chosenStaves() {
+    const staves = staffList(app.document).map(({id}) => id);
+    return app.allStaves ? staves : staves.filter(id => id === app.focus?.staff);
   },
 
   // Returns false, and shows why, when the change is not possible.
@@ -99,8 +114,12 @@ const app = {
     panels();
     showStatus();
   },
-  focusOn(slot) {
-    app.focus = slot && {measure: slot.measure, staff: slot.staff};
+  // Chooses a measure or, to `extend`, all those from the first one clicked.
+  focusOn(slot, extend = false) {
+    const order = id => app.document.measures.findIndex(measure => measure.id === id);
+    const anchor = extend && app.focus ? app.focus.anchor : slot?.measure;
+    const [measure, last] = [anchor, slot?.measure].sort((a, b) => order(a) - order(b));
+    app.focus = slot && {measure, last, anchor, staff: extend && app.focus ? app.focus.staff : slot.staff};
     if (slot) app.tab = "selection";
     app.select([]);
   },
@@ -116,6 +135,7 @@ const app = {
     remember();
     app.refresh();
   },
+  chooseStaves(all) { app.allStaves = all; remember(); app.refresh(); },
   describe: () => describe(),
   addText: role => addText(role),
   transpose: scope => openTranspose(scope),
@@ -125,7 +145,7 @@ const app = {
       page: i, boxes: selectedOn(page, chosen).map(item => item.box),
       issues: page.slots.filter(isIssue).map(slot => slot.box),
       breaks: page.slots.filter(slot => slot.break && slot.staff === app.document.parts[0].staves[0].id),
-      place: app.focus && page.slots.find(slot => slot.measure === app.focus.measure && slot.staff === app.focus.staff)?.box,
+      places: placesOn(page),
     })), ...app.input.marks(), ...marks]);
   },
   deleteSelection() {
@@ -240,6 +260,15 @@ const SIGN_NAMES = {dynamic: "Dynamic", direction: "Words", chord: "Chord symbol
 const numberOf = id => measureContexts(app.document).find(context => context.id === id).number;
 const SIGNS = {"-2": "𝄫", "-1": "♭", 0: "", 1: "♯", 2: "𝄪"};
 
+// The chosen measures on a page, and again the staff that was clicked.
+function placesOn(page) {
+  if (!app.focus) return [];
+  const ids = new Set(app.chosenMeasures), staves = new Set(app.chosenStaves);
+  const columns = [...ids].map(id => page.slots.filter(slot => slot.measure === id && staves.has(slot.staff)).map(slot => slot.box)).filter(boxes => boxes.length);
+  const own = staves.size > 1 ? page.slots.filter(slot => ids.has(slot.measure) && slot.staff === app.focus.staff).map(slot => slot.box) : [];
+  return [...columns.map(union), ...own];
+}
+
 function describe() {
   const [first, ...more] = app.selection;
   if (app.tool === "text") return "Click where the text goes. Esc cancels.";
@@ -248,7 +277,11 @@ function describe() {
     const {tuplet} = app.input;
     return `Writing voice ${voice}: ${durationName(app.input.duration)}${tuplet ? ` · ${tuplet.join(" in the time of ")} (${durationName(app.input.unit ?? app.input.base).replace(/half$/, "halve")}s)` : ""} · ${measure ? `measure ${numberOf(measure)}` : "new measure"}${app.input.slurFrom ? " · slur open, S ends it" : ""}`;
   }
-  if (!first) return app.focus ? `Measure ${numberOf(app.focus.measure)}` : "Nothing selected";
+  if (!first && app.focus) {
+    const {measure, last} = app.focus, staves = staffList(app.document).length;
+    return `${measure === last ? `Measure ${numberOf(measure)}` : `Measures ${numberOf(measure)} to ${numberOf(last)}`}${staves > 1 ? app.allStaves ? " · all staves" : " · one staff" : ""}`;
+  }
+  if (!first) return "Nothing selected";
   if (app.selectionKind === "sign") {
     if (more.length) return `${app.selection.length} signs selected`;
     const {type, value} = findSign(app.document, first);
@@ -280,7 +313,7 @@ function changed() {
     app.view.show(layoutDocument(app.document));
     const allowed = selectableIds(app.document);
     app.selection = app.selection.filter(id => allowed.has(id) || (musicIsOpen(app.document) && locate(app.document, id)));
-    if (app.focus && !(app.document.measures.some(({id}) => id === app.focus.measure) &&
+    if (app.focus && !(["measure", "last", "anchor"].every(name => app.document.measures.some(({id}) => id === app.focus[name])) &&
       app.document.parts.some(part => part.staves.some(({id}) => id === app.focus.staff)))) app.focus = null;
     app.input.settle();
     app.drawSelection();
@@ -418,24 +451,60 @@ const inField = event => Boolean(document.querySelector("dialog:modal") || event
 function copy(event) {
   if (inField(event) || pointer.active) return;
   const cut = event.type === "cut";
-  let ids = app.selectionKind === "note" ? app.selection : [];
-  // A measure chosen by a click is copied for its staff.
-  if (!app.selection.length && app.focus && !app.input.active) ids = app.document.voices
-    .filter(voice => voice.measure === app.focus.measure && voice.staff === app.focus.staff).flatMap(voice => voice.events.map(item => item.id));
-  if (!ids.length) {
+  const ids = app.selectionKind === "note" ? app.selection : [];
+  const chosen = !app.selection.length && app.focus && !app.input.active;
+  if (!ids.length && !chosen) {
     if (!getSelection().isCollapsed) return;      // words of the page
     fail(app.selectionKind ? "Only notes can be copied; their signs go along with them." : "Select the notes to copy first.");
     return;
   }
   event.preventDefault();
   if (!musicIsOpen(app.document)) { fail("The music layer is hidden or locked."); return; }
+  if (chosen) { app.attempt(() => event.clipboardData.setData("text/plain", takeMeasures(cut))); return; }
   app.attempt(() => {
     const copied = copyNotes(app.document, ids);
+    app.copied = null;
     event.clipboardData.setData("text/plain", serializeFragment(copied.fragment));
     if (cut) app.commit("Cut notes", cutNotes(app.document, copied));
     else app.say("Copied.");
   });
 }
+
+// Copies the chosen measures and returns the text for the clipboard. Cutting takes
+// them out of the piece or, for one staff of several, empties them.
+function takeMeasures(cut) {
+  const ids = app.chosenMeasures, staves = app.chosenStaves, all = staves.length === staffList(app.document).length;
+  const named = `${ids.length} measure${ids.length > 1 ? "s" : ""}`;
+  const copy = all ? copyMeasures(app.document, ids) : null;
+  const text = copy ? serializeMeasures(copy) : serializeFragment(copyStretch(app.document, ids, staves).fragment);
+  app.copied = copy;
+  if (!cut) app.say(`Copied ${named}${all ? "" : " of one staff"}.`);
+  else if (!all) app.commit("Cut measures", clearMeasures(app.document, ids, staves));
+  else {
+    // The measure that takes their place is chosen next, to put them back there.
+    const {staff} = app.focus, {measures} = app.document, next = measures[measures.findIndex(({id}) => id === ids.at(-1)) + 1];
+    if (app.commit("Cut measures", deleteMeasures(app.document, ids)) && next) app.focusOn({measure: next.id, staff});
+    app.say(`Cut ${named}.`);
+  }
+  return text;
+}
+
+// Chooses the measures that a command has written and shows the first one.
+function showMeasures(ids, staff) {
+  app.focusOn({measure: ids[0], staff});
+  app.focusOn({measure: ids.at(-1), staff}, true);
+  const index = app.view.scene.pages.findIndex(page => page.slots.some(slot => slot.measure === ids[0]));
+  if (index >= 0) app.view.reveal(index, union(app.view.scene.pages[index].slots.filter(slot => slot.measure === ids[0]).map(slot => slot.box)));
+}
+
+// Puts copied measures between the others, before `before` or at the end.
+app.insertCopied = (copy, before, staff = app.focus?.staff ?? staffList(app.document)[0].id) => app.attempt(() => {
+  const {operations, ids} = insertMeasures(app.document, {before, staff}, copy);
+  if (!app.commit("Insert measures", operations)) return;
+  if (app.input.active) { app.refresh(); return; }
+  showMeasures(ids, staff);
+  app.say(`Inserted ${ids.length} measure${ids.length > 1 ? "s" : ""}.`);
+});
 
 // Where pasted notes go: the insertion point, the first selected note on the
 // highest staff, or the start of the chosen measure.
@@ -451,18 +520,49 @@ function pastePlace() {
     const voices = new Set(found.map(item => item.track.voice));
     return {measure: first.context.id, staff, onset: first.onset, ...(voices.size === 1 && {voice: first.track.voice})};
   }
-  if (focus) return {...focus, onset: [0, 1]};
+  if (focus) return {measure: focus.measure, staff: focus.staff, onset: [0, 1]};
   return score.measures.length ? null : {measure: null, staff: score.parts[0].staves[0].id, onset: [0, 1]};
 }
+
+// Ctrl/Cmd+Shift+V pastes between the measures. The paste event does not tell the
+// keys, and may not come at all: then what was copied in this window is used.
+const PASTE_WAIT = 300;
+const ONLY_MEASURES = "Only whole measures can go between the others. Click a measure, copy it, then try again.";
+let between = null;
+addEventListener("keydown", event => {
+  if (!event.shiftKey || !(event.ctrlKey || event.metaKey) || event.code !== "KeyV" || event.repeat || inField(event) || pointer.active) return;
+  clearTimeout(between);
+  between = setTimeout(() => {
+    between = null;
+    const place = pastePlace();
+    if (!musicIsOpen(app.document)) fail("The music layer is hidden or locked.");
+    else if (app.copied) app.insertCopied(app.copied, place?.measure ?? null, place?.staff);
+    else fail(ONLY_MEASURES);
+  }, PASTE_WAIT);
+});
 
 function paste(event) {
   if (inField(event) || pointer.active) return;
   event.preventDefault();
+  const insert = between !== null;
+  clearTimeout(between);
+  between = null;
   if (!musicIsOpen(app.document)) { fail("The music layer is hidden or locked."); return; }
   app.attempt(() => {
-    const fragment = parseFragment(event.clipboardData.getData("text/plain"));
+    const text = event.clipboardData.getData("text/plain"), copy = parseMeasures(text), place = pastePlace();
+    if (insert) {
+      if (copy) app.insertCopied(copy, place?.measure ?? null, place?.staff);
+      else fail(ONLY_MEASURES);
+      return;
+    }
+    if (copy) {
+      if (!place) { fail("Click the measure where the copied ones go."); return; }
+      const {operations, ids} = overwriteMeasures(app.document, place, copy);
+      if (app.commit("Paste measures", operations) && !app.input.active) showMeasures(ids, place.staff);
+      return;
+    }
+    const fragment = parseFragment(text);
     if (!fragment) { fail("There are no copied notes to paste."); return; }
-    const place = pastePlace();
     if (!place) { fail("Select a note or click a measure first: the notes go there."); return; }
     const {operations, ids, next} = pasteNotes(app.document, place, fragment);
     const {input} = app;
@@ -619,6 +719,17 @@ for (const id of ["palette-groups", "palette", "properties"]) {
   $(id).addEventListener("change", backToMusic);
 }
 
+// The arrows choose the next measure; with Shift they choose more or fewer.
+function stepMeasure(step, extend) {
+  const {measures} = app.document, {measure, last, anchor, staff} = app.focus;
+  const end = extend && anchor === last ? measure : last;
+  const next = measures[measures.findIndex(({id}) => id === (extend || step > 0 ? end : measure)) + step];
+  if (!next) return;
+  app.focusOn({measure: next.id, staff}, extend);
+  const index = app.view.scene.pages.findIndex(page => page.slots.some(slot => slot.measure === next.id));
+  if (index >= 0) app.view.reveal(index, app.view.scene.pages[index].slots.find(slot => slot.measure === next.id && slot.staff === staff).box);
+}
+
 const ARROWS = {ArrowLeft: [-1, 0], ArrowRight: [1, 0], ArrowUp: [0, -1], ArrowDown: [0, 1]};
 addEventListener("keydown", event => {
   if (event.isComposing || document.querySelector("dialog:modal")) return;
@@ -665,7 +776,8 @@ addEventListener("keydown", event => {
   if (arrow && app.selection.length) nudge(...arrow.map(value => value * (app.selectionKind === "sign" ? event.shiftKey ? 1 : 0.25 : event.shiftKey ? 5 : 0.5)));
   else if (["Delete", "Backspace"].includes(event.key) && app.selection.length) app.deleteSelection();
   else if (["Delete", "Backspace"].includes(event.key) && app.focus)
-    app.attempt(() => app.commit("Clear measure", clearMeasure(app.document, app.focus.measure, app.focus.staff)));
+    app.attempt(() => app.commit("Clear measures", clearMeasures(app.document, app.chosenMeasures, app.chosenStaves)));
+  else if (["ArrowLeft", "ArrowRight"].includes(event.key) && app.focus && !onButton) stepMeasure(event.key === "ArrowLeft" ? -1 : 1, event.shiftKey);
   else if (event.key === "Enter" && !onButton && app.selection.length === 1 && app.selectionKind !== "note") {
     const [id] = app.selection;
     if (app.selectionKind === "sign") { event.preventDefault(); app.writer.editSign(id); return; }
@@ -748,7 +860,7 @@ $("pages").addEventListener("wheel", event => {
 
 // What this browser remembers of the panels and of the pages.
 function remember() {
-  try { localStorage.setItem("mezzoforte.panels", JSON.stringify({...app.shown, arrangement: app.view.arrangement, keyboard: keyboard.connected})); } catch { /* not essential */ }
+  try { localStorage.setItem("mezzoforte.panels", JSON.stringify({...app.shown, allStaves: app.allStaves, arrangement: app.view.arrangement, keyboard: keyboard.connected})); } catch { /* not essential */ }
 }
 const start = createStart($("start-dialog"), {create: score => { if (mayDiscard()) open(score, {saved: true}); }, open: () => commands.open(), sample: openSample});
 const midiWindow = createMidiWindow($("midi-dialog"), ({document: score, name: opened, notice}) => open(score, {fileName: opened, saved: false, notice}));
@@ -756,9 +868,10 @@ const help = createHelp($("help"));
 createMenus();
 open(createScore({template: "blank"}));
 try {
-  const {palette = true, properties: right = true, arrangement = "column", keyboard: wanted = false} = JSON.parse(localStorage.getItem("mezzoforte.panels")) ?? {};
+  const {palette = true, properties: right = true, arrangement = "column", keyboard: wanted = false, allStaves = true} = JSON.parse(localStorage.getItem("mezzoforte.panels")) ?? {};
   app.show("palette", palette);
   app.show("properties", right);
+  app.allStaves = allStaves !== false;
   if (["row", "pairs"].includes(arrangement)) arrange(arrangement);
   // Only where the browser does not have to ask again.
   if (wanted) navigator.permissions.query({name: "midi"}).then(({state}) => { if (state === "granted") startKeyboard(); }).catch(() => {});

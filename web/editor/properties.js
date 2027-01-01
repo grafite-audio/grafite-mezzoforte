@@ -2,7 +2,7 @@
 import {PAGE_SIZES, SYSTEM_LAYERS, TEXT_ROLES} from "../model/document.js";
 import {staffList} from "../model/music.js";
 import {addLayer, ENSEMBLES, ensembleOf, findItem, moveLayer, reanchor, removeLayer, setEnsemble, setItems, TEXT_PRESETS} from "./commands.js";
-import {clearMeasure, deleteMeasure, insertMeasure} from "./measures.js";
+import {clearMeasures, deleteMeasures, insertMeasure} from "./measures.js";
 import {eventIds, locate} from "./notes.js";
 import {addInstrument, FAMILIES, isBracketed, moveInstrument, removeInstrument, toggleBracket} from "./instruments.js";
 import {partLabel} from "./parts.js";
@@ -153,14 +153,24 @@ function noteSections(app) {
 }
 
 function measureSections(app) {
-  const id = () => app.currentPlace.measure, staff = () => app.currentPlace.staff;
-  const change = (label, make) => () => app.attempt(() => app.commit(label, make()));
-  return [section("Selected measure",
+  const ids = () => app.chosenMeasures, change = (label, make) => () => app.attempt(() => app.commit(label, make()));
+  // The measure that comes after the chosen ones; null at the end.
+  const after = () => { const {measures} = app.document; return measures[measures.findIndex(({id}) => id === ids().at(-1)) + 1]?.id ?? null; };
+  const hasCopy = () => app.copied !== null;
+  return [section("Chosen measures",
     hint(() => app.describe()),
+    ...(staffList(app.document).length > 1 ? [field({label: "Staves", kind: "select", wide: true, options: () => [["all", "All"], ["one", "Only the one clicked"]],
+      get: () => app.allStaves ? "all" : "one", set: value => app.chooseStaves(value === "all")})] : []),
     buttons("commands", [
-      {content: "Insert before", label: "Insert a measure before this one", run: change("Insert measure", () => insertMeasure(app.document, id()))},
-      {content: "Clear", label: "Remove the notes of this staff (Delete)", run: change("Clear measure", () => clearMeasure(app.document, id(), staff()))},
-      {content: "Delete", label: "Delete this measure in all staves", run: change("Delete measure", () => deleteMeasure(app.document, id()))},
+      {content: "Clear", label: "Remove the notes and keep the measures (Delete)", run: change("Clear measures", () => clearMeasures(app.document, ids(), app.chosenStaves))},
+      {content: "Delete", label: "Take the measures away, in all staves", run: change("Delete measures", () => deleteMeasures(app.document, ids()))},
+    ]),
+    hint(() => "Shift and a click choose more measures. Copy, cut and paste work as for notes.")),
+  section("Insert",
+    buttons("commands", [
+      {content: "Copied before", label: "Insert the copied measures before the chosen ones (Ctrl/Cmd+Shift+V)", run: () => app.insertCopied(app.copied, ids()[0]), enabled: hasCopy},
+      {content: "Copied after", label: "Insert the copied measures after the chosen ones", run: () => app.insertCopied(app.copied, after()), enabled: hasCopy},
+      {content: "Empty before", label: "Insert an empty measure before the chosen ones", run: change("Insert measure", () => insertMeasure(app.document, ids()[0]))},
     ]),
     hint(() => "Clef, key, time, repeats and breaks are in the Measures palette."))];
 }
@@ -313,7 +323,7 @@ export function createProperties(app, tabs, container) {
     if (app.selectionKind === "text") return [`text ${ids}`, textSections];
     if (app.selectionKind === "sign") return [`sign ${ids}`, signSections];
     if (app.selectionKind === "note") return [`notes ${app.selection.length > 1}`, noteSections];
-    return app.focus && !app.input.active ? ["measure", measureSections] : [`empty ${app.input.active}`, emptySections];
+    return app.focus && !app.input.active ? [`measure ${staffList(app.document).length > 1}`, measureSections] : [`empty ${app.input.active}`, emptySections];
   };
   return () => {
     mark(app.tab);

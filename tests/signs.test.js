@@ -4,7 +4,7 @@ import {parseDocument, validateDocument} from "../web/model/document.js";
 import {applyOperations} from "../web/model/operations.js";
 import {setEnsemble, selectableIds} from "../web/editor/commands.js";
 import {hitTest} from "../web/editor/geometry.js";
-import {clearMeasure, deleteMeasure} from "../web/editor/measures.js";
+import {clearMeasures, deleteMeasure} from "../web/editor/measures.js";
 import {deleteEvents} from "../web/editor/notes.js";
 import * as signs from "../web/editor/signs.js";
 import {layoutDocument} from "../web/layout/layout.js";
@@ -105,7 +105,7 @@ test("marks stand at a moment, one of each type", () => {
   document = run(document, deleteEvents(document, ["e2"]));      // notes change, marks stay
   assert.equal(document.marks.length, 2);
   assert.equal(run(document, signs.setMark(document, "chord", "e1", "")).marks.length, 2);
-  assert.deepEqual(run(document, clearMeasure(document, "m1", "s1")).marks, []);
+  assert.deepEqual(run(document, clearMeasures(document, ["m1"], ["s1"])).marks, []);
   assert.deepEqual(run(document, deleteMeasure(document, "m1")).marks, []);
 });
 

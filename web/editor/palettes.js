@@ -146,7 +146,7 @@ function placeOf(app) {
   // A clef may change at a selected note or at the insertion point.
   const clefPlace = () => ({measure: id(), staff: staff(), onset: (app.currentPlace?.measure && app.currentPlace.onset) || [0, 1]});
   // An ending may take several measures: all those with selected notes.
-  const chosen = () => app.selectionKind === "note" ? [...new Set(app.selection.map(item => locate(app.document, item)?.context.id).filter(Boolean))] : [id()];
+  const chosen = () => app.selectionKind === "note" ? [...new Set(app.selection.map(item => locate(app.document, item)?.context.id).filter(Boolean))] : app.chosenMeasures.length > 1 && !app.input.active ? app.chosenMeasures : [id()];
   const id = () => context().id;
   const change = (label, make) => app.attempt(() => app.commit(label, make()));
   const withCurrent = (names, current) => (names.includes(current) ? names : [...names, current]).map(name => [name, name]);
@@ -174,7 +174,7 @@ function measureSections(app) {
   const add = section("Add", buttons("two", [{content: "4 measures at the end", label: "Add 4 measures at the end", run: () => change("Add measures", () => addMeasures(app.document, 4))}]));
   if (!place.ready()) return [hint(() => "Click a measure beside its notes, or select a note in it. Its clef, key, time and repeats appear here."), add];
   return [
-    hint(() => `Measure ${context().number}`),
+    hint(() => `Measure ${context().number}${chosen().length > 1 ? ". Of the chosen measures, it is the first: only Ending changes them all." : ""}`),
     section("Clef, key and time",
     field({label: "Clef from here on", kind: "select", wide: true, options: () => Object.entries(CLEFS),
       get: () => { const {measure, onset} = clefPlace(); return clefFinder(app.document).at(measure, staff(), onset); },

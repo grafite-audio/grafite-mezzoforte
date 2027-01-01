@@ -375,6 +375,12 @@ selects the chord.
   where a voice had nothing selected become rests. Notes over a barline are
   divided and tied. Tuplets are copied whole and refused where they would cross a
   barline.
+- **Whole measures are a small score**: the clipboard holds a valid document with
+  the clef, key and time that hold at its start, so nothing else has to check it.
+  Breaks and the last barline stay behind.
+- **Inserted measures change nothing around them.** Signatures and clefs are
+  written only where they differ, and again after the new measures. Only a tie
+  over the place where they go is lost; slurs and hairpins go on over them.
 - **Marks go along** when a whole event of their staff was copied. Tempo marks and
   signatures stay. Cutting leaves a mark where another note still needs it.
 - **Moving never loses notes.** To the other voice or another staff, notes replace

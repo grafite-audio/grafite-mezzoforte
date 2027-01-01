@@ -146,6 +146,19 @@ Click a measure beside its notes, or select notes in it. The Measures palette th
 - **Ending**: `1`, `1, 2` or `1-3`. Select notes in all its measures first.
 - **After this measure**: a new system or a new page.
 
+To work on **several measures**, click the first one beside its notes, then the last one with
+**Shift**; **←** and **→** choose the next one, and with **Shift** they choose more. Then:
+
+- **Ctrl+C** copies them in all staves, with clefs, key, time, repeats and signs.
+- **Ctrl+X** cuts them: the piece gets shorter. **Delete** only empties them.
+- **Ctrl+V** puts the copied ones over what is there.
+- **Ctrl+Shift+V** inserts them before the chosen measure, and the rest moves on. The buttons
+  **Copied before** and **Copied after** in the Selection tab do the same.
+
+In scores with more staves, **Staves** in the Selection tab says whether all of them count or
+only the one you clicked. Between different scores, copied staves go from the one you clicked
+down; the others get rests.
+
 <img src="../images/guide/measures.png" alt="The palette of the measures, for measure 2" width="900">
 
 ## Instruments
@@ -162,8 +175,8 @@ instruments are not transposed for you.
 
 - **Ctrl+C**, **X** and **V** copy, cut and paste notes with their signs, also
   between tabs. Pasted notes go to the insertion point, to the first selected note
-  or to the measure you clicked, and replace what is there. Click a measure beside
-  its notes to copy all of it, for one staff.
+  or to the measure you clicked, and replace what is there. For whole
+  measures, see [Measures, clefs and repeats](#measures-clefs-and-repeats).
 - **V** moves the selected notes to the other voice, **Alt+↑** and **Alt+↓** to the
   staff above or below. They go where there are rests, or join notes of the same
   length. Otherwise nothing changes, and the status line says why.

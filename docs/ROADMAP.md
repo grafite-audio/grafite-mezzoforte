@@ -251,11 +251,13 @@ In this order, one block at a time:
 - [x] The user guide with pictures, and a first score checked step by step in the editor
 - [x] The first public release, 0.18.0, with [notes](../CHANGELOG.md) on what changed
 - [x] A web version, on <https://grafite-audio.org/mezzoforte/>
+- [x] Whole measures: several at once, cut, inserted between the others, from score to score
+- [ ] A menu on the right button of the mouse
+- [ ] Tabs for several scores
 - [ ] The list of small corrections of the owner
 - [ ] Perhaps PyPI, for a shorter command
 
-Compiled packages are left out for now. A web version is an open question: see
-[STATUS](STATUS.md). Other platforms, such as tablets, or a
+Compiled packages are left out for now. Other platforms, such as tablets, or a
 program without a browser can be weighed then.
 
 ## Risks

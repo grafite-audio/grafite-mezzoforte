@@ -144,12 +144,12 @@ export class PageView {
       shift(page.top + y * scale - margin, page.top + (y + h) * scale + margin, area.top, area.top + this.container.clientHeight));
   }
 
-  // marks: [{page: index, boxes, area, guides: {x, y}, issues, place, caret, voice, ghost}]
+  // marks: [{page: index, boxes, area, guides: {x, y}, issues, places, caret, voice, ghost}]
   drawOverlay(marks) {
     this.pages.forEach((element, i) => {
       const {width, height} = this.scene.pages[i];
       const shapes = [];
-      for (const {page, boxes = [], area, guides, issues = [], breaks = [], place, caret, voice, ghost = []} of marks) {
+      for (const {page, boxes = [], area, guides, issues = [], breaks = [], places = [], caret, voice, ghost = []} of marks) {
         if (page !== i) continue;
         const rect = ([x, y, w, h], name) => shapes.push(node("rect", {class: name, x, y, width: w, height: h}));
         for (const box of issues) rect(box, "issue");
@@ -160,7 +160,7 @@ export class PageView {
             ? `M${right - u * 1.3} ${top}h${u * 0.8}l${u * 0.5} ${u * 0.5}v${u * 1.3}h${-u * 1.3}z`
             : `M${right} ${top}v${u}h${-u * 1.6}m${u * 0.5} ${-u * 0.5}l${-u * 0.5} ${u * 0.5}l${u * 0.5} ${u * 0.5}`}));
         }
-        if (place) rect(place, "place");
+        for (const box of places) rect(box, "place");
         if (caret) rect(caret, `caret voice-${voice}`);
         if (ghost.length) shapes.push({tag: "g", attributes: {class: "ghost"}, children: ghost.map(item => draw(item, false))});
         for (const box of boxes) rect(box, "selected");

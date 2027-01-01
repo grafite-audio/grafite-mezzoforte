@@ -271,7 +271,7 @@ test("ties and measures work in the second voice", () => {
   assert.equal(show(history.document), "C5/1:1 | D5/1:1");
   history.commit("Shorter", measures.setTime(history.document, "m1", [5, 4]));
   assert.equal(show(history.document, 2), "r/3:4 F4/1:4~ r/1:4 | F4/1:4 r/1:4 r/1:2 r/1:4");
-  history.commit("Clear", measures.clearMeasure(history.document, "m1", "s1"));
+  history.commit("Clear", measures.clearMeasures(history.document, ["m1"], ["s1"]));
   assert.equal(history.document.voices.filter(voice => voice.measure === "m1").length, 0);
   assert.equal(history.document.spans.length, 0);
 });

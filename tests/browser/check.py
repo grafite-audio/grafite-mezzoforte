@@ -175,7 +175,7 @@ def check_notes(page, url, shot):
     assert len(saved()["measures"]) > 18 and page.locator(".overlay .issue").count() == 0
     shot("rebarred")
     page.click("#undo"); page.click("#undo")
-    page.locator("aside button", has_text="Insert before").click()
+    page.locator("aside button", has_text="Empty before").click()
     assert len(melody(saved())) == 17
     page.locator("aside button", has_text="Delete").click()
     assert len(melody(saved())) == 16
@@ -344,7 +344,7 @@ def check_window(page, url, shot):
     assert chosen("selection") and "selected note" in page.inner_text("#properties").lower(), page.inner_text("#properties")
     slot = page.locator('.page [data-id="s1"]').first.bounding_box()
     page.mouse.click(slot["x"] + slot["width"] - 60, slot["y"] - 12)
-    assert chosen("measures") and "selected measure" in page.inner_text("#properties").lower(), page.inner_text("#properties")
+    assert chosen("measures") and "chosen measures" in page.inner_text("#properties").lower(), page.inner_text("#properties")
 
     # The open palette closes at a click; the browser remembers it.
     page.click("[data-choice=measures]")
@@ -778,7 +778,7 @@ def check_editing(page, url, shot):
 
     # A measure chosen by a click is copied whole.
     click_measure(0)
-    assert page.inner_text("#selection") == "Measure 1", page.inner_text("#selection")
+    assert page.inner_text("#selection") == "Measure 1 · all staves", page.inner_text("#selection")
     press(f"{CTRL}+c")
     click_measure(2)
     chosen = page.inner_text("#selection")
@@ -786,6 +786,48 @@ def check_editing(page, url, shot):
     number = int(chosen.split()[1])
     assert number > 1 and music(saved())[number - 1] == "B4 E5 D5 E5", (chosen, music(saved()))
     shot("copied")
+
+    # Several measures: inserted between the others, cut, put back, emptied.
+    before, count = saved(), len(saved()["measures"])
+    click_measure(0)
+    page.keyboard.down("Shift")
+    click_measure(1)
+    page.keyboard.up("Shift")
+    assert page.inner_text("#selection") == "Measures 1 to 2 · all staves", page.inner_text("#selection")
+    press(f"{CTRL}+c")
+    press("ArrowRight")
+    press("Shift+ArrowRight")
+    assert page.inner_text("#selection") == "Measures 3 to 4 · all staves", page.inner_text("#selection")
+    press(f"{CTRL}+Shift+v")
+    page.wait_for_timeout(500)      # once only, event or not
+    score = saved()
+    assert len(score["measures"]) == count + 2 and "Measures 3 to 4" in page.inner_text("#selection"), page.inner_text("#selection")
+    assert music(score) == music(before)[:2] * 2 + music(before)[2:], music(score)
+    shot("inserted-measures")
+    press(f"{CTRL}+x")
+    assert music(saved()) == music(before) and page.inner_text("#selection").startswith("Measure 3")
+    page.click('aside button:has-text("Copied after")')
+    assert music(saved()) == music(before)[:3] + music(before)[:2] + music(before)[3:], music(saved())
+    press(f"{CTRL}+z")
+    click_measure(0)
+    press("Delete")
+    assert music(saved())[0] == music(saved(), "s2")[0] == "-"
+    press(f"{CTRL}+z")
+    # Only one of the staves.
+    field = page.locator("aside label.field", has=page.locator("span", has_text="Staves")).locator("select")
+    field.select_option("one")
+    page.locator("#pages").focus()
+    shot("one-staff")
+    press("Delete")
+    assert music(saved())[0] == "-" and music(saved(), "s2") == music(before, "s2")
+    press(f"{CTRL}+z")
+    press(f"{CTRL}+c")
+    press(f"{CTRL}+Shift+v")
+    assert "Only whole measures" in page.inner_text("#notice"), page.inner_text("#notice")
+    field.select_option("all")
+    page.locator("#pages").focus()
+    click_measure(0)
+    press(f"{CTRL}+c")
 
     # The clipboard reaches another tab.
     other = page.context.new_page()
@@ -795,6 +837,13 @@ def check_editing(page, url, shot):
     new_score(other)
     other.locator("#pages").focus()
     other.keyboard.press("n")
+    other.keyboard.press(f"{CTRL}+v")
+    assert "need 2 staves" in other.inner_text("#notice"), other.inner_text("#notice")
+    page.bring_to_front()
+    field.select_option("one")
+    page.locator("#pages").focus()
+    press(f"{CTRL}+c")
+    other.bring_to_front()
     other.keyboard.press(f"{CTRL}+v")
     assert other.locator('.page [data-id="e1"]').count() == 1, other.inner_text("#notice")
     other.close()

@@ -22,10 +22,11 @@ const larger = (a, b) => compare(a, b) > 0 ? a : b;
 
 // Copies events, named by their ids, or single notes of chords. Tuplets are
 // copied whole. Returns the fragment and the ids of the notes that are in it.
-export function copyNotes(document, ids) {
+// `whole`, {measures, staves}, makes it as long as those measures, silence included.
+export function copyNotes(document, ids, whole = null) {
   const wanted = new Set(ids);
   const staves = staffList(document).map(staff => staff.id);
-  const tracks = new Map(), whole = new Set(), copied = [];
+  const tracks = new Map(), wholeStaves = new Set(), copied = [];
   let start = null, end = null, at = ZERO;
   const measures = new Map(measureContexts(document).map(context => {
     const entry = [context.id, {context, start: at}];
@@ -45,11 +46,17 @@ export function copyNotes(document, ids) {
         if (event.rest === "measure") continue;
         const all = unit.tuplet || wanted.has(event.id) || !event.notes || event.notes.every(note => wanted.has(note.id));
         const value = all ? event : {...event, notes: event.notes.filter(note => wanted.has(note.id))};
-        if (all) whole.add(voice.staff);
+        if (all) wholeStaves.add(voice.staff);
         if (event.notes) copied.push(...(all ? [event.id] : value.notes.map(note => note.id)));
         tracks.get(key).items.push({onset: add(base, onset), event: value});
       }
     }
+  }
+  if (whole) {
+    const [first, last] = [whole.measures[0], whole.measures.at(-1)].map(id => measures.get(id));
+    [start, end] = [first.start, add(last.start, last.context.length)];
+    for (const staff of whole.staves) if (!tracks.has(`${staff} 1`)) tracks.set(`${staff} 1`, {staff: staves.indexOf(staff), voice: 1, items: []});
+    for (const staff of whole.staves) wholeStaves.add(staff);
   }
   if (!tracks.size) throw new Error("select the notes to copy first");
   const list = [...tracks.values()].sort((a, b) => a.staff - b.staff || a.voice - b.voice);
@@ -59,7 +66,7 @@ export function copyNotes(document, ids) {
     track.items = track.items.map(({onset, event}) => ({onset: subtract(onset, start), event})).sort((a, b) => compare(a.onset, b.onset));
   }
   const inside = new Set(list.flatMap(({items}) => items.flatMap(({event}) => namesIn(event))));
-  const marks = (document.marks ?? []).filter(mark => mark.type !== "tempo" && whole.has(mark.staff)).flatMap(mark => {
+  const marks = (document.marks ?? []).filter(mark => mark.type !== "tempo" && wholeStaves.has(mark.staff)).flatMap(mark => {
     const onset = add(measures.get(mark.measure).start, mark.onset);
     if (compare(onset, start) < 0 || compare(onset, end) >= 0) return [];
     const {measure: _, until, ...rest} = mark;

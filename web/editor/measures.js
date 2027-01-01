@@ -68,9 +68,18 @@ export function setLength(document, id, length) {
   return draft.operations;
 }
 
+// A tie cannot go over new measures.
+export function removeTiesOver(draft, index) {
+  const order = new Map(draft.document.measures.map(({id}, i) => [id, i])), at = new Map();
+  for (const voice of draft.document.voices) for (const name of voice.events.flatMap(namesIn)) at.set(name, order.get(voice.measure));
+  draft.apply(...draft.document.spans.filter(span => span.type === "tie" && at.get(span.from) < index && at.get(span.to) >= index)
+    .map(span => ({op: "remove", path: ["spans", "#" + span.id]})));
+}
+
 export function insertMeasure(document, before) {
   const draft = new Draft(document);
   const {measure, index} = contextOf(document, before);
+  removeTiesOver(draft, index);
   const value = {id: draft.newId("m")};
   // Inside a first or second ending the new measure belongs to it.
   const {ending} = measure;
@@ -119,16 +128,24 @@ export function deleteMeasure(document, id) {
   return draft.operations;
 }
 
+export function deleteMeasures(document, ids) {
+  const draft = new Draft(document);
+  for (const id of ids) draft.apply(...deleteMeasure(draft.document, id));
+  return draft.operations;
+}
+
 const removeMarks = (draft, test) => draft.apply(...(draft.document.marks ?? []).filter(test)
   .map(mark => ({op: "remove", path: ["marks", "#" + mark.id]})));
 
-// Empties all the voices of a staff in a measure, and takes away its marks.
-export function clearMeasure(document, id, staff) {
+// Empties all the voices of some staves in some measures, and takes away their marks.
+export function clearMeasures(document, ids, staves) {
   const draft = new Draft(document);
-  const context = contextOf(document, id);
-  for (const voice of VOICES)
-    if (eventsAt(document, context, {staff, voice}).length) writeEvents(draft, context, {staff, voice}, []);
-  removeMarks(draft, mark => mark.measure === id && mark.staff === staff && mark.type !== "tempo");
+  for (const id of ids) for (const staff of staves) {
+    const context = contextOf(document, id);
+    for (const voice of VOICES)
+      if (eventsAt(document, context, {staff, voice}).length) writeEvents(draft, context, {staff, voice}, []);
+  }
+  removeMarks(draft, mark => ids.includes(mark.measure) && staves.includes(mark.staff) && mark.type !== "tempo");
   return draft.operations;
 }
 
@@ -137,7 +154,7 @@ export function clearMeasure(document, id, staff) {
 const clefAt = (document, {measure, staff, onset}) => document.clefs?.find(change =>
   change.measure === measure && change.staff === staff && compare(change.onset, onset) === 0);
 const removeClef = change => ({op: "remove", path: ["clefs", "#" + change.id]});
-function insertClef(draft, {measure, staff, onset}, clef) {
+export function insertClef(draft, {measure, staff, onset}, clef) {
   const value = {id: draft.newId("c"), measure, staff, onset, clef};
   return [draft.document.clefs ? {op: "insert", path: ["clefs"], value} : {op: "set", path: ["clefs"], value: [value]}];
 }

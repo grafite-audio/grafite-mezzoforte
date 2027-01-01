@@ -56,7 +56,7 @@ a form that the other tools could take too.
 - Plain ES modules: no libraries, no build step, Python standard library only for
   the server. Development tools may need more.
 - `web/model`, `web/layout`, `web/exchange`, `web/render/svg.js`, `pdf.js` and the commands in `web/editor`
-  (`commands.js`, `notes.js`, `signs.js`, `clipboard.js`, `measures.js`,
+  (`commands.js`, `notes.js`, `signs.js`, `clipboard.js`, `measure-clipboard.js`, `measures.js`,
   `move.js`, `transpose.js`, `templates.js`, `instruments.js`,
   `geometry.js`) never touch the browser,
   so Node can test them.
@@ -99,7 +99,7 @@ a form that the other tools could take too.
 | --- | --- |
 | What a document may contain | `web/model/document.js`, then `docs/FILE_FORMAT.md` |
 | Writing and changing notes | `web/editor/notes.js`; the mode and its keys in `note-input.js` |
-| Copying and pasting | `web/editor/clipboard.js`; the browser events in `web/main.js` |
+| Copying and pasting | `web/editor/clipboard.js`, whole measures in `measure-clipboard.js`; the browser events in `web/main.js` |
 | Signatures, clefs, repeats, breaks, new barlines | `web/editor/measures.js` |
 | Notes to another voice or staff | `web/editor/move.js` |
 | Transposition | `web/editor/transpose.js` |
@@ -184,7 +184,7 @@ node tools/check_corpus.mjs --write
 python3 tools/compare_verovio.py web/samples/small-waltz.mezzo DIR --chrome PATH
 ```
 
-1. `npm test`: 160 Node tests and 8 Python tests. If an intended change moves
+1. `npm test`: 168 Node tests and 8 Python tests. If an intended change moves
    things, regenerate `tests/golden` and look at the difference. Samples that
    should not change must keep the same reference scene.
 2. The browser check drives the real editor in Chrome. Look at the pictures too. It
