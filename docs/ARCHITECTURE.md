@@ -435,11 +435,20 @@ the answers are remembered for each document. In version 0.10.0 a key takes abou
 a piano piece of three pages, 70 ms in a song of four and 170 ms in a quartet of 26. If longer pieces feel slow, the next step is
 to lay out only the systems that changed.
 
-### Recovery copy
+### Open scores
 
-Changes that are not saved go to the browser storage shortly after each edit
-and come back at the next start. Only one tab at a time may use the copy, so two
-tabs never overwrite each other; the second one says so.
+`web/main.js` holds the list of the open scores and the current one. Each has its own history,
+name and file, and keeps selection, zoom and scroll while another is in view; panels, view and
+pointer exist once and always work on the current one. Leaving a score ends what was being done,
+so note entry never runs in a score that cannot be seen. The layout of each score is kept, so
+coming back is quick. The blank page of the start gives its place to the first score.
+
+### Recovery copies
+
+Changes that are not saved go to the browser storage shortly after each edit, one copy for each
+open score, and come back at the next start. Only one tab of the browser at a time may use the
+copies, so two never overwrite each other; the second one says so. The storage holds about
+5 MB: when a score does not fit, the status line says which, and the browser asks before the page closes.
 
 ### Saving
 

@@ -11,10 +11,11 @@ How to write, change and print a score. To install and start the program, see th
 6. [Instruments](#instruments)
 7. [Copy, move and transpose](#copy-move-and-transpose)
 8. [Texts and page](#texts-and-page)
-9. [Save, export and print](#save-export-and-print)
-10. [MIDI](#midi)
-11. [Play from the screen](#play-from-the-screen)
-12. [If something is not as you expect](#if-something-is-not-as-you-expect)
+9. [Several scores](#several-scores)
+10. [Save, export and print](#save-export-and-print)
+11. [MIDI](#midi)
+12. [Play from the screen](#play-from-the-screen)
+13. [If something is not as you expect](#if-something-is-not-as-you-expect)
 
 On a Mac, **Ctrl** in this guide is the **Cmd** key, and **Alt** is **Option**.
 
@@ -199,6 +200,19 @@ window; the keys always work.
 - **Layers** show, hide and lock kinds of things, such as all texts. Each layer can stay out of the
   print.
 
+## Several scores
+
+**New…** and **Open…** put each score beside the others, in a tab under the top bar. The row of
+tabs is there only with two scores or more.
+
+- Click a tab, or press **Alt+Page Down** and **Alt+Page Up**, to go from one to the other. Each
+  score keeps its undo, its selection, its zoom and its place.
+- A dot marks a score that is not saved. The cross closes it, and asks first if it has to.
+- A right click on a tab saves, duplicates or closes it. **Duplicate** and **Close** are in the
+  **File** menu too.
+- **Open…** and dropping files on the window take several files at once.
+- Notes and whole measures can be copied from one score to the other.
+
 ## Save, export and print
 
 - **Save** writes to the file you opened, in Chrome and the browsers based on it.
@@ -242,8 +256,8 @@ click, the arrows, Space, or a pedal that sends these keys. A click on the left 
 | What you see | Why, and what to do |
 | --- | --- |
 | The browser says that it cannot connect | The program is not running. Start `grafite-mezzoforte` again: an open page keeps your score, so do not close it |
-| "Mezzoforte is open in another tab" | Two tabs cannot both keep a safety copy. Work in one of them |
-| After a crash, a score comes back by itself | It is the safety copy. Save it where you want it |
+| "Mezzoforte is open in another tab of the browser" | Only one of them can keep safety copies. Work in one, with a tab of Mezzoforte for each score |
+| After a crash, scores come back by themselves | They are the safety copies of what was not saved. Save them where you want |
 | "Measure 3 is too full", or incomplete | It holds more or less than its time signature. Take something away, or change its length in the Measures palette |
 | The keys do nothing | You may be typing in a field, or in Select with nothing selected. Click the page and press **N** |
 | The MIDI keyboard is not found | Close other programs that use it, connect it again, and check that Chrome allows MIDI for this page |

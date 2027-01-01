@@ -58,6 +58,22 @@ kbd { font: inherit; font-weight: 400; color: var(--muted); }
 .identity h1 span { display: block; margin-bottom: 3px; color: var(--muted); font-size: 9px; font-weight: 600; letter-spacing: .34em; }
 #file-name { margin-left: auto; color: var(--muted); max-width: 260px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 
+#scores { display: flex; align-items: end; gap: 4px; padding: 5px 12px 0; background: var(--panel); border-bottom: 1px solid var(--edge); }
+#scores[hidden] { display: none; }
+#scores .list { display: flex; gap: 2px; min-width: 0; overflow-x: auto; scrollbar-width: none; }
+#scores button { border-color: transparent; background: none; }
+#scores > button { padding: 4px 9px; }
+.score { flex: 0 1 auto; min-width: 110px; max-width: 240px; display: flex; border: 1px solid transparent; border-bottom: 0; border-radius: 5px 5px 0 0; }
+.score [role=tab] { flex: 1; min-width: 0; padding: 5px 2px 5px 11px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; text-align: left; color: var(--muted); }
+.score:has([aria-selected=true]) { border-color: var(--amber) var(--edge) transparent; background: var(--field); }
+.score [aria-selected=true] { color: var(--text); }
+.score .close { flex: none; width: 24px; padding: 0; color: var(--muted); }
+.score .close:hover { color: var(--text); }
+/* A dot for what is not saved; the cross takes its place under the pointer. */
+.score.modified:not(:hover) .close { font-size: 0; }
+.score.modified:not(:hover) .close::after { content: "●"; font-size: 10px; color: var(--amber); }
+.score :focus-visible { outline-offset: -2px; }
+
 .workspace { flex: 1; min-height: 0; display: flex; }
 #pages { position: relative; flex: 1; min-width: 0; overflow: auto; padding: 24px; display: flex; flex-direction: column; gap: 24px; }
 #pages[data-arrangement=row] { flex-direction: row; }

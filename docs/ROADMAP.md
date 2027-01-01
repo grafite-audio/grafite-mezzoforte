@@ -253,7 +253,7 @@ In this order, one block at a time:
 - [x] A web version, on <https://grafite-audio.org/mezzoforte/>
 - [x] Whole measures: several at once, cut, inserted between the others, from score to score
 - [x] A menu on the right button of the mouse
-- [ ] Tabs for several scores
+- [x] Tabs for several scores
 - [ ] The list of small corrections of the owner
 - [ ] Perhaps PyPI, for a shorter command
 
@@ -275,5 +275,5 @@ program without a browser can be weighed then.
 
 | Question | Answer |
 | --- | --- |
-| Reference browsers? | Chrome on macOS; Firefox checked later on macOS and Linux; Safari not planned |
+| Reference browsers? | Chrome on macOS; Firefox tried by the owner with 0.21.0; Safari not planned |
 | Project licence? | LGPL 3 or later, like the GRAFITE core. Until 0.16.0 it was LGPL 2.1 |

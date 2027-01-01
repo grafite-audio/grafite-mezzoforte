@@ -1,6 +1,6 @@
 {
   "name": "grafite-mezzoforte",
-  "version": "0.21.0",
+  "version": "0.22.0",
   "description": "GRAFITE Mezzoforte: music notation in the browser",
   "license": "LGPL-3.0-or-later",
   "private": true,

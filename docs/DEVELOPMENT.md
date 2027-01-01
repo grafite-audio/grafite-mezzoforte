@@ -41,8 +41,8 @@ a form that the other tools could take too.
   Nothing in `local/` may reach the repository.
 - Extracted parts are not linked to the score.
 - The licence is the LGPL, version 3 or later, for all the GRAFITE tools.
-- Chrome on macOS is the reference browser. The owner will check Firefox, on
-  macOS and Linux, later. Safari is not planned for now.
+- Chrome on macOS is the reference browser. The owner has tried 0.21.0 in
+  Firefox too. Safari is not planned for now.
 - MIDI: Mezzoforte reads files, and takes notes from a keyboard one step at a time, with the
   duration chosen on screen, as MuseScore does. Quantisation belongs to GRAFITE: when it
   is ready there, its streams will use the same import.
@@ -115,6 +115,7 @@ a form that the other tools could take too.
 | MIDI files | `midi-file.js` and `midi-read.js` in `web/exchange/`; the window in `web/editor/midi-window.js` |
 | MIDI keyboards | `web/editor/midi-keyboard.js`, `enterKeys` in `note-input.js`, the button in `web/main.js` |
 | PDF | `web/render/pdf.js` |
+| Open scores | `web/main.js`; the row of tabs in `web/editor/score-tabs.js` |
 | Files, exports | `web/editor/files.js`; parts in `web/editor/parts.js` |
 | What can be written, on the left | `web/editor/palettes.js` |
 | Tabs on the right | `web/editor/properties.js` |

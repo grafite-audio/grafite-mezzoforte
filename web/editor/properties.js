@@ -326,7 +326,7 @@ export function createProperties(app, tabs, container) {
   return () => {
     mark(app.tab);
     if (!app.shown.properties) return;
-    const [next, make] = wanted();
+    const [what, make] = wanted(), next = `${app.scoreKey} ${what}`;      // ids are the same in other scores
     if (next !== kind) {
       kind = next;
       sections = make(app);

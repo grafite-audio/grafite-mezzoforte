@@ -22,12 +22,14 @@
         <hr>
         <button type="button" data-command="save">Save<kbd>Ctrl/Cmd S</kbd></button>
         <button type="button" id="save-as" data-command="save-as">Save as…<kbd>Shift</kbd></button>
+        <button type="button" data-command="duplicate">Duplicate</button>
+        <button type="button" data-command="close">Close</button>
         <hr>
         <button type="button" data-command="export">Export…</button>
         <button type="button" data-command="print">Print…<kbd>Ctrl/Cmd P</kbd></button>
       </div>
     </div>
-    <input id="file" type="file" accept=".mezzo,.json,.musicxml,.xml,.mxl,.mid,.midi" hidden>
+    <input id="file" type="file" accept=".mezzo,.json,.musicxml,.xml,.mxl,.mid,.midi" multiple hidden>
     <div class="group">
       <button type="button" class="symbol" id="undo" data-command="undo" aria-label="Undo"><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M6.5 3 3 6.5 6.5 10M3.5 6.5H9a3.5 3.5 0 0 1 0 7H6"/></svg></button>
       <button type="button" class="symbol" id="redo" data-command="redo" aria-label="Redo"><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M9.5 3 13 6.5 9.5 10M12.5 6.5H7a3.5 3.5 0 0 0 0 7h3"/></svg></button>
@@ -76,6 +78,7 @@
     <button type="button" class="symbol" data-command="help" aria-label="Help" title="Help (?)">?</button>
     <span id="file-name"></span>
   </header>
+  <nav id="scores" hidden></nav>
   <div class="workspace">
     <div id="palette-groups" aria-label="Palettes" aria-orientation="vertical"></div>
     <aside id="palette" aria-label="Palette"></aside>
@@ -153,6 +156,8 @@
           <div><dt>Right</dt><dd>What you can change: the selection, the score, the page, the layers. The Selection tab opens when you select something</dd></div>
           <div><dt>Select, Write</dt><dd>Esc goes to Select, N to Write. A click on a duration starts writing too, if nothing is selected</dd></div>
           <div><dt>View</dt><dd>Shows or hides the panels, arranges the pages and changes the zoom</dd></div>
+          <div><dt>Several scores</dt><dd>New and Open put each score in a tab of its own, under the top bar; a dot marks the ones that are not saved. A right click on a tab duplicates or closes it</dd></div>
+          <div><dt>Alt + Page Up, Page Down</dt><dd>Go to the score before or after</dd></div>
           <div><dt>Full screen</dt><dd>Whole pages for playing, two if there is room. Turn them with a click (on the left third, back), the arrows, Space, Page Up and Page Down, or a pedal that sends these keys. Esc leaves</dd></div>
           <div><dt>Instruments</dt><dd>In the Score tab, also in a score with notes: add them, take them away with their music, move them up and down. [ joins one to the next with a bracket</dd></div>
           <div><dt>Page Up, Page Down</dt><dd>With the pages side by side, go to the page before or after</dd></div>

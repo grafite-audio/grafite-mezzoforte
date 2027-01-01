@@ -2,6 +2,12 @@
 
 Public versions only. Until 1.0, anything may still change; scores written with an older version always open.
 
+## 0.22.0, not published yet
+
+- **Several scores** open at once, each in its tab, with its own undo, selection, zoom and file.
+- Open and drop take several files together. **File** has Duplicate and Close.
+- A safety copy for every score that is not saved, not only for the last one.
+
 ## 0.21.0, 1 January 2027
 
 - **Right click:** a menu for notes, measures, signs, texts and the page, with the keys of each command.

@@ -6,7 +6,7 @@ import {layoutDocument} from "./layout/layout.js";
 import {deleteItems, findItem, insertItem, kindOf, moveItems, musicIsOpen, newText, selectableIds, setItems, TEXT_PRESETS}
   from "./editor/commands.js";
 import {copyNotes, cutNotes, parseFragment, pasteNotes, serializeFragment} from "./editor/clipboard.js";
-import {canWriteFiles, claimRecovery, exportScore, fileName, loadFonts, pickFile, preparePrinting, readFile, recovery, saveFile}
+import {canWriteFiles, claimRecovery, exportScore, fileName, loadFonts, pickFiles, preparePrinting, readFile, recovery, saveFile}
   from "./editor/files.js";
 import {itemsOn, keepOnPage, selectedOn, union} from "./editor/geometry.js";
 import {DURATIONS, NoteInput} from "./editor/note-input.js";
@@ -24,6 +24,7 @@ import {createProperties} from "./editor/properties.js";
 import {SignWriter} from "./editor/sign-writer.js";
 import {deleteSigns, findSign, moveEnd, moveSigns, placeOfSign, toggleArticulation, toggleHairpin, toggleSlur} from "./editor/signs.js";
 import {INTERVALS, transpose} from "./editor/transpose.js";
+import {createScoreTabs} from "./editor/score-tabs.js";
 import {partLabel} from "./editor/parts.js";
 import {attachPointer} from "./editor/pointer.js";
 import {openTextEditor} from "./editor/text-editor.js";
@@ -40,8 +41,13 @@ const WARNINGS = {
 const ZOOM_STEPS = [0.25, 0.5, 0.75, 1, 1.25, 1.5, 2, 3, 4, 6, 8];
 const $ = id => document.getElementById(id);
 
-// `target` is the file that Save writes to, {handle, modified}.
-let history = null, laidOut = null, name = null, target = null, saving = false, message = "", canRecover = false, recoveryTimer = 0;
+// The open scores, one for each tab: {key, history, name, target}, with what the
+// window goes back to when the tab is chosen again: {selection, focus, zoom, scroll}.
+// `target` is the file that Save writes to, {handle, modified}; `blank` is the
+// empty page of the start, which gives its place to the first score; `scene` is
+// the layout of `laidOut`; `kept` is the document in the recovery copy.
+const scores = [];
+let current = null, shownDocument = null, saving = false, message = "", canRecover = false, recoveryTimer = 0;
 
 const app = {
   view: new PageView($("pages")),
@@ -57,7 +63,8 @@ const app = {
   shown: {palette: true, properties: true},
   onMac: /^Mac/.test(navigator.platform),
   fullScale: SCREEN_PIXELS_PER_MM,
-  get document() { return history.document; },
+  get document() { return current.history.document; },
+  get scoreKey() { return current.key; },
   get tool() { return app.input.active ? "notes" : app.placingText ? "text" : "select"; },
   get selectionKind() { return app.selection.length ? kindOf(app.document, app.selection[0]) : null; },
   // The measure and staff that the side panel is about.
@@ -88,7 +95,7 @@ const app = {
   commit(label, operations, options) {
     try {
       message = "";
-      history.commit(label, operations, options);
+      current.history.commit(label, operations, options);
       return true;
     } catch (error) {
       // "freeItems[0].font.size" + "must be…" reads as "size must be…".
@@ -241,7 +248,8 @@ const panels = () => { palettes(); properties(); };
 const pointer = attachPointer(app);
 const showMenu = createContextMenu(keyNames(app.onMac), () => $("pages").focus({preventScroll: true}));
 
-const baseName = () => name ?? fileName(app.document);
+const nameOf = score => score.name ?? fileName(score.history.document);
+const baseName = () => nameOf(current);
 
 function showZoom() {
   const choice = String(app.view.zoom);
@@ -257,12 +265,13 @@ function showZoom() {
 }
 
 function showStatus() {
-  const {pages, warnings} = app.view.scene;
+  const {pages, warnings} = app.view.scene, {history} = current;
   $("undo").disabled = !history.undoLabel;
   $("redo").disabled = !history.redoLabel;
   $("undo").title = history.undoLabel ? `Undo: ${history.undoLabel}` : "Nothing to undo";
   $("redo").title = history.redoLabel ? `Redo: ${history.redoLabel}` : "Nothing to redo";
   $("file-name").textContent = baseName() + (history.modified ? " · not saved" : "");
+  showScores(scores.map(score => ({key: score.key, name: nameOf(score), modified: score.history.modified, current: score === current})));
   document.title = `${history.modified ? "• " : ""}${baseName()} | Mezzoforte`;
   $("page-info").textContent = `${pages.length} page${pages.length > 1 ? "s" : ""} · ${pages[0].width} × ${pages[0].height} mm`;
   const extra = pages.length > app.view.scene.musicPages ? [`Page ${pages.length} stays because it has text.`] : [];
@@ -314,21 +323,31 @@ function describe() {
   return `${grace ? "Grace note " : ""}${pitches || "Rest"} · ${event.dur ? durationName(event.dur) : "whole measure"} · measure ${context.number}${track.voice > 1 ? `, voice ${track.voice}` : ""}`;
 }
 
+// Copies of the scores that no file holds yet, where the browser keeps them.
 function saveRecovery() {
   clearTimeout(recoveryTimer);
   if (!canRecover) return;
-  if (!history.modified) recovery.clear();
-  else if (!recovery.write(app.document, name)) {
-    canRecover = false;
-    message = "The browser cannot keep a recovery copy. Save often.";
-    showStatus();
+  for (const score of scores) {
+    const {history, key} = score, wanted = history.modified ? history.document : null;
+    if (score.kept === wanted) continue;
+    if (!wanted) recovery.clear(key);
+    else if (!recovery.write(key, wanted, score.name)) {
+      if (!score.unkept) fail(`The browser cannot keep a recovery copy of "${nameOf(score)}". Save often.`);
+      score.unkept = true;
+      continue;
+    }
+    score.kept = wanted;
+    score.unkept = false;
   }
 }
 
+const mayBeLost = score => score.history.modified && (!canRecover || score.unkept);
+
 function changed() {
-  if (laidOut !== app.document) {
-    laidOut = app.document;
-    app.view.show(layoutDocument(app.document));
+  if (shownDocument !== app.document) {
+    shownDocument = app.document;
+    if (current.laidOut !== shownDocument) Object.assign(current, {laidOut: shownDocument, scene: layoutDocument(shownDocument)});
+    app.view.show(current.scene);
     const allowed = selectableIds(app.document);
     app.selection = app.selection.filter(id => allowed.has(id) || (musicIsOpen(app.document) && locate(app.document, id)));
     if (app.focus && !(["measure", "last", "anchor"].every(name => app.document.measures.some(({id}) => id === app.focus[name])) &&
@@ -342,46 +361,122 @@ function changed() {
   recoveryTimer = setTimeout(saveRecovery, 400);
 }
 
-function open(score, {fileName: opened = null, saved = true, notice = "", file = null} = {}) {
-  history = new History(score, {saved});
-  name = opened;
-  target = file;
-  message = notice;
-  app.selection = [];
-  app.focus = null;
-  app.input.active = app.placingText = false;
-  $("pages").classList.remove("placing");
-  history.subscribe(changed);
-  changed();
-  $("pages").scrollTo(0, 0);
+// ---- Open scores ----
+
+// Ends what is being done in the current score and keeps how it is seen.
+function leave() {
+  $("pages").focus({preventScroll: true});       // ends any text being edited
+  pointer.cancel();
+  if (app.tool !== "select") app.setTool("select");
+  const {scrollLeft, scrollTop} = $("pages");
+  Object.assign(current, {selection: app.selection, focus: app.focus, zoom: app.view.zoom, scroll: [scrollLeft, scrollTop]});
 }
 
-const mayDiscard = () => !history.modified || confirm("Discard the changes that are not saved?");
+function enter(score, notice = "") {
+  current = score;
+  shownDocument = null;      // two tabs may hold the same document
+  message = notice;
+  ({selection: app.selection, focus: app.focus} = score);
+  changed();
+  app.setZoom(score.zoom);
+  $("pages").scrollTo(...score.scroll);
+}
+
+function choose(score, notice) {
+  if (score === current) { if (notice) app.say(notice); return; }
+  leave();
+  enter(score, notice);
+}
+
+let scoresMade = 0;
+function open(document, {fileName: opened = null, saved = true, notice = "", file = null, blank = false, key = `${Date.now()}-${++scoresMade}`} = {}) {
+  const history = new History(document, {saved});
+  const score = {key, history, name: opened, target: file, blank, selection: [], focus: null, zoom: app.view.zoom, scroll: [0, 0], kept: null};
+  history.subscribe(changed);
+  if (current) leave();
+  // The blank page of the start gives its place.
+  const at = current ? scores.indexOf(current) : 0, unused = Boolean(current?.blank && !current.history.modified && !current.history.undoLabel && !current.history.redoLabel);
+  scores.splice(unused ? at : at + 1, unused ? 1 : 0, score);
+  enter(score, notice);
+}
+
+const openBlank = () => open(createScore({template: "blank"}), {blank: true});
+
+function close(score) {
+  if (score.history.modified) {
+    choose(score);
+    if (!confirm(`"${nameOf(score)}" has changes that are not saved. Close it and lose them?`)) return false;
+  }
+  recovery.clear(score.key);
+  const at = scores.indexOf(score);
+  if (score === current) {
+    leave();
+    if (scores.length === 1) { score.blank = true; score.history = new History(app.document); openBlank(); return true; }
+    enter(scores[at + 1] ?? scores[at - 1]);
+  }
+  scores.splice(at, 1);
+  showStatus();
+  return true;
+}
+
+// A copy of the score as it is now, with no file of its own.
+const duplicate = score => {
+  choose(score);
+  open(app.document, {fileName: `${nameOf(score)} copy`, saved: false});
+};
+
+const chooseNext = step => choose(scores[(scores.indexOf(current) + step + scores.length) % scores.length]);
+const byKey = key => scores.find(score => score.key === key);
+
+const scoreMenu = score => [
+  {label: "Save", keys: score === current ? "Ctrl+S" : undefined, run: () => { choose(score); save(); }},
+  {label: "Duplicate", run: () => duplicate(score)},
+  null,
+  {label: "Close", run: () => close(score)},
+  {label: "Close the others", enabled: scores.length > 1, run: () => { for (const other of scores.filter(item => item !== score)) if (!close(other)) return; }},
+];
+const showScores = createScoreTabs($("scores"), {choose: key => choose(byKey(key)), close: key => close(byKey(key)), add: () => start(),
+  menu: (key, x, y) => showMenu(scoreMenu(byKey(key)), x, y)});
+
 const fail = text => { message = text; showStatus(); };
 
+async function findOpen(handle) {
+  for (const score of scores) if (await score.target?.handle.isSameEntry(handle)) return score;
+  return null;
+}
+
 // `handle` lets Save write to the same file. MusicXML is only imported: it
-// is saved as a new file.
+// is saved as a new file. Returns what went wrong, if anything.
 async function openFile(file, handle = null) {
   try {
+    const already = handle && await findOpen(handle);
+    if (already) { choose(already, `"${nameOf(already)}" is open already.`); return null; }
     const {document: score, name: opened, missing, midi} = await readFile(file);
-    if (!mayDiscard()) return;
-    if (midi) { midiWindow({midi, name: opened}); return; }
-    open(score, missing === null ? {fileName: opened, file: handle && {handle, modified: file.lastModified}}
+    if (midi && $("midi-dialog").open) return `"${file.name}" is not open: choose one MIDI file at a time.`;
+    if (midi) midiWindow({midi, name: opened});
+    else open(score, missing === null ? {fileName: opened, file: handle && {handle, modified: file.lastModified}}
       : {fileName: opened, saved: false, notice: missing.length ? `Imported without ${missing.join("; ")}.` : "Imported."});
-  } catch (error) { fail(`Cannot open "${file.name}": ${error.message}`); }
+    return null;
+  } catch (error) { return `Cannot open "${file.name}": ${error.message}.`; }
+}
+// files: [[file, handle]], in the order of their tabs.
+async function openFiles(files) {
+  const problems = [];
+  for (const [file, handle] of files) problems.push(await openFile(file, handle));
+  if (problems.some(Boolean)) fail(problems.filter(Boolean).join(" "));
 }
 
 async function save(asNew = false) {
   if (saving) return;
   saving = true;
-  const score = app.document, opened = history;
+  const score = current, {document} = score.history;      // another tab may be chosen meanwhile
   try {
-    const result = await saveFile(score, baseName(), asNew ? null : target,
+    const result = await saveFile(document, nameOf(score), asNew ? null : score.target,
       () => confirm("Another program has changed this file since it was opened or saved. Replace it?"));
-    if (!result || history !== opened) return;
-    ({target, name} = result);
+    if (!result) return;
+    Object.assign(score, result);
     message = "";
-    history.markSaved(score);
+    score.history.markSaved(document);
   } catch (error) { fail(`Cannot save: ${error.message}`); }
   finally { saving = false; }
 }
@@ -664,14 +759,16 @@ const commands = {
   async open() {
     if (!canWriteFiles()) { $("file").click(); return; }
     try {
-      const handle = await pickFile();
-      if (handle) openFile(await handle.getFile(), handle);
+      const handles = await pickFiles();
+      await openFiles(await Promise.all(handles.map(async handle => [await handle.getFile(), handle])));
     } catch (error) { fail(`Cannot open the file: ${error.message}`); }
   },
+  duplicate: () => duplicate(current),
+  close: () => close(current),
   save: () => save(),
   "save-as": () => save(true),
-  undo() { message = ""; history.undo(); },
-  redo() { message = ""; history.redo(); },
+  undo() { message = ""; current.history.undo(); },
+  redo() { message = ""; current.history.redo(); },
   export() {
     const {parts} = app.document;
     const chosen = $("export-what").value;
@@ -687,16 +784,16 @@ for (const button of document.querySelectorAll("[data-command]"))
   button.addEventListener("click", () => commands[button.dataset.command]());
 
 $("file").addEventListener("change", event => {
-  const [file] = event.target.files;
+  const files = [...event.target.files];
   event.target.value = "";   // the same file can be opened again
-  if (file) openFile(file);
+  openFiles(files.map(file => [file, null]));
 });
 async function openSample(sample) {
   try {
     const response = await fetch(`samples/${sample}.mezzo`);
     if (!response.ok) throw new Error(`HTTP ${response.status}`);
     const score = parseDocument(await response.text());
-    if (mayDiscard()) open(score);
+    open(score);
   } catch (error) { fail(`Cannot open the sample: ${error.message}`); }
 }
 $("zoom").addEventListener("change", event =>
@@ -794,6 +891,7 @@ addEventListener("keydown", event => {
     return;
   }
   if (field || pointer.active) return;
+  if (event.altKey && ["PageDown", "PageUp"].includes(key)) { event.preventDefault(); chooseNext(key === "PageDown" ? 1 : -1); return; }
   if (app.tool === "notes") {
     if (signKey(event, key) || app.input.key(event, key)) event.preventDefault();
     return;
@@ -834,14 +932,16 @@ addEventListener("keydown", event => {
 addEventListener("dragover", event => event.preventDefault());
 addEventListener("drop", event => {
   event.preventDefault();
-  const [file] = event.dataTransfer.files, [item] = event.dataTransfer.items;
-  if (!file) return;
-  // The handle must be asked for at once, before anything else happens.
-  const handle = canWriteFiles() ? item?.getAsFileSystemHandle?.() : null;
-  Promise.resolve(handle).catch(() => null).then(found => openFile(file, found?.kind === "file" ? found : null));
+  // The handles must be asked for at once, before anything else happens.
+  const files = [...event.dataTransfer.items].filter(item => item.kind === "file").map(async item => {
+    const file = item.getAsFile(), handle = canWriteFiles() ? item.getAsFileSystemHandle?.() : null;
+    const found = await Promise.resolve(handle).catch(() => null);
+    return [file, found?.kind === "file" ? found : null];
+  });
+  Promise.all(files).then(list => openFiles(list.filter(([file]) => file)));
 });
 addEventListener("pagehide", saveRecovery);
-addEventListener("beforeunload", event => { if (history.modified && !canRecover) event.preventDefault(); });
+addEventListener("beforeunload", event => { if (scores.some(mayBeLost)) event.preventDefault(); });
 
 // ---- MIDI keyboard ----
 
@@ -896,11 +996,11 @@ $("pages").addEventListener("wheel", event => {
 function remember() {
   try { localStorage.setItem("mezzoforte.panels", JSON.stringify({...app.shown, allStaves: app.allStaves, arrangement: app.view.arrangement, keyboard: keyboard.connected})); } catch { /* not essential */ }
 }
-const start = createStart($("start-dialog"), {create: score => { if (mayDiscard()) open(score, {saved: true}); }, open: () => commands.open(), sample: openSample});
+const start = createStart($("start-dialog"), {create: score => open(score), open: () => commands.open(), sample: openSample});
 const midiWindow = createMidiWindow($("midi-dialog"), ({document: score, name: opened, notice}) => open(score, {fileName: opened, saved: false, notice}));
 const help = createHelp($("help"));
 createMenus();
-open(createScore({template: "blank"}));
+openBlank();
 try {
   const {palette = true, properties: right = true, arrangement = "column", keyboard: wanted = false, allStaves = true} = JSON.parse(localStorage.getItem("mezzoforte.panels")) ?? {};
   app.show("palette", palette);
@@ -913,10 +1013,7 @@ try {
 preparePrinting(() => app.view.scene);
 loadFonts().catch(() => {});
 canRecover = await claimRecovery();
-if (!canRecover) fail("Mezzoforte is open in another tab. This tab does not keep a recovery copy.");
-else if (!history.modified) {
-  const copy = recovery.read();
-  if (copy) open(copy.document, {fileName: copy.name, saved: false,
-    notice: `Restored the changes not saved on ${copy.savedAt.toLocaleString("en-GB")}.`});
-}
-if (!history.modified) start();
+if (!canRecover) fail("Mezzoforte is open in another tab of the browser. This one does not keep recovery copies.");
+else for (const {key, document, name, savedAt} of recovery.read())
+  open(document, {fileName: name, saved: false, key, notice: `Restored the changes not saved on ${savedAt.toLocaleString("en-GB")}.`});
+if (current.blank && !current.history.modified) start();

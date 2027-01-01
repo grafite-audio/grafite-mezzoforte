@@ -12,7 +12,7 @@ import {withResolution} from "../render/png.js";
 import {pageToFile, pageToTree, treeToElement} from "../render/svg.js";
 import {extractPart, partLabel} from "./parts.js";
 
-const RECOVERY_KEY = "mezzoforte.recovery";
+const RECOVERY_KEY = "mezzoforte.recovery";      // and a name after it, one for each open score
 
 // Characters that some file systems refuse become spaces.
 const cleanName = text => text.replace(/[\\/:*?"<>|\p{Cc}]/gu, " ").replace(/\s+/g, " ").trim().replace(/^\.+/, "").slice(0, 80).trim();
@@ -42,10 +42,7 @@ export const canWriteFiles = () => typeof showSaveFilePicker === "function";
 async function choose(dialog) {
   try { return await dialog(); } catch (error) { if (error.name === "AbortError") return null; throw error; }
 }
-export async function pickFile() {
-  const [handle] = await choose(() => showOpenFilePicker({types: [ALL]})) ?? [];
-  return handle ?? null;
-}
+export const pickFiles = async () => await choose(() => showOpenFilePicker({types: [ALL], multiple: true})) ?? [];
 
 // Reads a score. `missing` names what a MusicXML file had and we cannot hold.
 // A MIDI file gives `midi` instead: the user has to choose how to read it.
@@ -80,20 +77,26 @@ export async function saveFile(score, name, target, mayReplace) {
 }
 
 // Storage can be missing or full; the editor must keep working without it.
+const recoveryKey = key => key ? `${RECOVERY_KEY}.${key}` : RECOVERY_KEY;
 export const recovery = {
-  write(score, name) {
+  write(key, score, name) {
     try {
-      localStorage.setItem(RECOVERY_KEY, JSON.stringify({savedAt: Date.now(), name, text: serializeDocument(score)}));
+      localStorage.setItem(recoveryKey(key), JSON.stringify({savedAt: Date.now(), name, text: serializeDocument(score)}));
       return true;
     } catch { return false; }
   },
+  // All the copies, in the order of their scores. Until 0.21.0 there was only one, without a key.
   read() {
-    try {
-      const {savedAt, name, text} = JSON.parse(localStorage.getItem(RECOVERY_KEY));
-      return {document: parseDocument(text), name: name === null ? null : String(name), savedAt: new Date(savedAt)};
-    } catch { return null; }
+    let keys = [];
+    try { keys = Object.keys(localStorage).filter(key => key === RECOVERY_KEY || key.startsWith(RECOVERY_KEY + ".")).sort(); } catch { /* none */ }
+    return keys.flatMap(stored => {
+      try {
+        const {savedAt, name, text} = JSON.parse(localStorage.getItem(stored));
+        return [{key: stored.slice(RECOVERY_KEY.length + 1), document: parseDocument(text), name: name === null ? null : String(name), savedAt: new Date(savedAt)}];
+      } catch { return []; }
+    });
   },
-  clear() { try { localStorage.removeItem(RECOVERY_KEY); } catch { /* nothing to clear */ } },
+  clear(key) { try { localStorage.removeItem(recoveryKey(key)); } catch { /* nothing to clear */ } },
 };
 
 // Resolves to true when this tab is the only one that may use the recovery

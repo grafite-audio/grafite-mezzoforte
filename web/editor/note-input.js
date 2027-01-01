@@ -48,7 +48,7 @@ export class NoteInput {
     const found = selected && locate(app.document, selected);
     const staff = app.focus?.staff ?? staffList(app.document)[0].id;
     this.place = found ? {measure: found.context.id, ...found.track, onset: found.onset}
-      : app.focus ? {...app.focus, voice: 1, onset: [0, 1]} : placesOf(app.document, {staff})[0];
+      : app.focus ? {measure: app.focus.measure, staff: app.focus.staff, voice: 1, onset: [0, 1]} : placesOf(app.document, {staff})[0];
     this.active = true;
     this.tuplet = this.unit = this.slurFrom = null;
     app.focusOn(null);

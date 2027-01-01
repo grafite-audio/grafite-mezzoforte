@@ -981,6 +981,100 @@ def check_form(page, url, shot):
     assert not problems, problems
 
 
+def check_scores(page, url, shot):
+    """Several scores open at once, each with its own state."""
+    problems, answers = [], []
+    page.on("console", lambda m: m.type in ("error", "warning") and problems.append(m.text))
+    page.on("pageerror", lambda e: problems.append(str(e)))
+    page.on("dialog", lambda d: d.accept() if answers.pop(0) else d.dismiss())
+    page.goto(url)
+    page.evaluate("localStorage.clear()")
+    page.reload()
+    page.wait_for_selector("#start-dialog[open]")
+    press = page.keyboard.press
+    tabs = lambda: page.evaluate("""[...document.querySelectorAll(".score")].map(score => score.querySelector("[role=tab]").textContent +
+      (score.classList.contains("modified") ? "*" : "") + (score.querySelector("[aria-selected=true]") ? " <" : ""))""")
+    notes = lambda: page.locator('.page [data-id^="n"]').count()
+    scroll = lambda: page.evaluate("document.querySelector('#pages').scrollTop")
+
+    # The blank page gives its place to the first score; the others go beside it.
+    open_sample(page, "small-waltz")
+    page.wait_for_selector('.page [data-id="n1"]')
+    assert page.is_hidden("#scores")
+    new_score(page)
+    assert tabs() == ["Small Waltz", "Untitled <"], tabs()
+    page.locator("#pages").focus()
+    for key in "n5cde":
+        press(key)
+    assert tabs()[1] == "Untitled* <"
+
+    # Each one keeps its zoom, place, selection and undo; writing stops.
+    page.click(".score:first-child [role=tab]")
+    assert page.get_attribute("#notes", "aria-pressed") == "false" and page.is_disabled("#undo")
+    page.select_option("#zoom", "2")
+    page.evaluate("document.querySelector('#pages').scrollTo(0, 300)")
+    box = page.locator('.page [data-id="s1"]').first.bounding_box()
+    page.mouse.click(box["x"] + 300, box["y"] - 20)
+    chosen, place = page.inner_text("#selection"), scroll()
+    assert chosen.startswith("Measure") and place > 200, (chosen, place)
+    press("Alt+PageDown")
+    assert tabs()[1].endswith("<") and page.input_value("#zoom") == "1" and "Undo" in page.get_attribute("#undo", "title")
+    shot("scores")
+    press("Alt+PageUp")
+    assert (page.inner_text("#selection"), scroll(), page.input_value("#zoom")) == (chosen, place, "2")
+
+    # Measures go from one score to the other. Undo touches only the one in view.
+    press(f"{CTRL}+c")
+    press("Alt+PageDown")
+    page.keyboard.press("Escape")
+    box = page.locator('.page [data-id="s1"]').first.bounding_box()
+    page.mouse.click(box["x"] + box["width"] - 12, box["y"] - 12)
+    press(f"{CTRL}+Shift+v")
+    page.wait_for_timeout(400)
+    assert "need 2 staves" in page.inner_text("#notice"), page.inner_text("#notice")
+    press(f"{CTRL}+z")
+    assert tabs() == ["Small Waltz", "Untitled* <"]
+
+    # A copy, the menu of a tab, and a click on the cross, which asks.
+    page.click(".score:nth-child(2) [role=tab]", button="right")
+    page.click('.context button:has-text("Duplicate")')
+    assert tabs() == ["Small Waltz", "Untitled*", "Untitled copy* <"], tabs()
+    press(f"{CTRL}+z")
+    page.locator("#pages").focus()
+    press("t")
+    page.mouse.click(700, 500)
+    page.keyboard.type("only here")
+    page.click(".score:nth-child(2) [role=tab]")        # also ends the text
+    assert "only here" not in page.inner_text("#pages")
+    page.click(".score:nth-child(3) [role=tab]")
+    assert "only here" in page.inner_text("#pages")
+    answers.append(False)
+    page.click(".score:nth-child(3) .close")
+    assert len(tabs()) == 3 and not answers
+
+    # Every score that is not saved comes back, in order.
+    page.wait_for_timeout(600)
+    page.reload()
+    wait_for(page, "document.querySelector('#notice').textContent.includes('Restored')")
+    assert tabs() == ["Untitled*", "Untitled copy* <"], tabs()
+    page.locator(".score:nth-child(2) [role=tab]").focus()
+    press("ArrowLeft")
+    assert tabs()[0].endswith("<")
+    answers.append(True)
+    press("Delete")
+    assert page.is_hidden("#scores") and "only here" in page.inner_text("#pages")
+    answers.append(True)
+    run_command(page, "close")
+    assert page.inner_text("#file-name") == "Untitled" and notes() == 0
+    page.wait_for_timeout(600)
+    assert page.evaluate("Object.keys(localStorage).filter(key => key.includes('recovery')).length") == 0
+    # A copy that an older version left.
+    page.evaluate("""async () => localStorage.setItem("mezzoforte.recovery", JSON.stringify({savedAt: Date.now(), name: "Old", text: await (await fetch("samples/twinkle.mezzo")).text()}))""")
+    page.reload()
+    wait_for(page, "document.querySelector('#file-name').textContent === 'Old · not saved'")
+    assert not problems, problems
+
+
 def check_files(browser, url, folder):
     """Phase 4, block 3: saving over the same file, exports, parts and MusicXML."""
     context = browser.new_context(viewport={"width": 1400, "height": 950}, accept_downloads=True)
@@ -1035,6 +1129,10 @@ def check_files(browser, url, folder):
     press(f"{CTRL}+s")
     wait_for(page, "contents('Second.mezzo').then(text => text.length > 10).catch(() => false)")
     assert any("Another program" in message for message in dialogs), dialogs
+    # A file that is open already is shown, not opened twice.
+    run_command(page, "open")
+    wait_for(page, "document.querySelector('#notice').textContent.includes('open already')")
+    assert page.is_hidden("#scores")
     # Open brings its file along.
     page.evaluate("nextName = 'Untitled.mezzo'")
     run_command(page, "open")
@@ -1260,6 +1358,15 @@ def main():
         context = browser.new_context(viewport={"width": 1400, "height": 950}, accept_downloads=True)
         # Without file access, Save downloads a copy, as in Firefox.
         context.add_init_script("delete window.showSaveFilePicker; delete window.showOpenFilePicker")
+
+        def fresh():
+            """A page without the scores that the last check left."""
+            cleaner = context.new_page()
+            cleaner.goto(url + "logo.svg")
+            cleaner.evaluate("localStorage.clear()")
+            cleaner.close()
+            return context.new_page()
+
         page = context.new_page()
         problems = []
         page.on("console", lambda m: m.type in ("error", "warning") and problems.append(m.text))
@@ -1489,7 +1596,11 @@ def main():
             assert len(document.pages) == 2, f"{len(document.pages)} printed pages"
         open_sample(page, "print-check")
         wait_for(page, "document.querySelector('.page [data-id=t2]')?.textContent.includes('100 mm')")
-        assert dialogs, "opening over changes that are not saved must ask"
+        # It opens beside the other score, which asks before it closes.
+        assert page.locator(".score").count() == 2 and not dialogs
+        page.click(".score:first-child [role=tab]")
+        run_command(page, "close")
+        assert "not saved" in dialogs[0] and page.is_hidden("#scores"), dialogs
         page.evaluate("dispatchEvent(new Event('beforeprint'))")
         measured.write_bytes(page.pdf(prefer_css_page_size=True))
         shot("print-check")
@@ -1505,23 +1616,26 @@ def main():
             print(f"measured {(lines[0]['x1'] - lines[0]['x0']) * MM:.3f} x {(max(tops) - min(tops)) * MM:.3f} mm")
         assert not problems, problems
         page.close()
-        page = context.new_page()
+        page = fresh()
         check_window(page, url, shot)
         page.close()
-        page = context.new_page()
+        page = fresh()
         check_notes(page, url, shot)
         page.close()
-        page = context.new_page()
+        page = fresh()
         check_signs(page, url, shot)
         page.close()
-        page = context.new_page()
+        page = fresh()
         check_editing(page, url, shot)
         page.close()
-        page = context.new_page()
+        page = fresh()
         check_form(page, url, shot)
         page.close()
-        page = context.new_page()
+        page = fresh()
         check_midi(page, url, shot)
+        page.close()
+        page = fresh()
+        check_scores(page, url, shot)
         page.close()
         check_files(browser, url, options.shots)
         browser.close()
