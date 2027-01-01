@@ -2,8 +2,9 @@
 
 Public versions only. Until 1.0, anything may still change; scores written with an older version always open.
 
-## 0.20.0, not published yet
+## 0.21.0, not published yet
 
+- **Right click:** a menu for notes, measures, signs, texts and the page, with the keys of each command.
 - **Measures:** choose several with Shift and a click; copy and cut them in all staves, with clefs,
   key, time and repeats; paste them over others or, with Ctrl/Cmd+Shift+V, between others.
 - Measures can be copied from one score to another.

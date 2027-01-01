@@ -252,7 +252,7 @@ In this order, one block at a time:
 - [x] The first public release, 0.18.0, with [notes](../CHANGELOG.md) on what changed
 - [x] A web version, on <https://grafite-audio.org/mezzoforte/>
 - [x] Whole measures: several at once, cut, inserted between the others, from score to score
-- [ ] A menu on the right button of the mouse
+- [x] A menu on the right button of the mouse
 - [ ] Tabs for several scores
 - [ ] The list of small corrections of the owner
 - [ ] Perhaps PyPI, for a shorter command

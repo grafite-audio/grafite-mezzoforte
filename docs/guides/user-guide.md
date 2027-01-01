@@ -173,6 +173,12 @@ instruments are not transposed for you.
 
 ## Copy, move and transpose
 
+A **right click** on a note, a sign, a text or a measure shows what you can do there, with the
+keys that do the same; on a Mac, **Ctrl** and a click too. If nothing is selected under the
+pointer, it is selected first. The first time you paste from this menu, the browser asks whether
+Mezzoforte may read the clipboard. If you say no, the menu pastes only what you copied in the same
+window; the keys always work.
+
 - **Ctrl+C**, **X** and **V** copy, cut and paste notes with their signs, also
   between tabs. Pasted notes go to the insertion point, to the first selected note
   or to the measure you clicked, and replace what is there. For whole

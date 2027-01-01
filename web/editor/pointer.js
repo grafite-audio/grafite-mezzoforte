@@ -1,6 +1,6 @@
 // Mouse and pen on the pages: select, drag, select an area, place text and
 // notes.
-import {kindOf, moveItems, newText, selectableIds} from "./commands.js";
+import {kindOf, moveItems, selectableIds} from "./commands.js";
 import {boxBetween, hitTest, idsInside, itemsOn, keepOnPage, selectedOn, slotAt, snap, union} from "./geometry.js";
 import {movePitch} from "./notes.js";
 import {moveSigns} from "./signs.js";
@@ -109,8 +109,27 @@ export function attachPointer(app) {
     };
   }
 
+  // The right button first chooses what is under it, unless it is chosen already.
+  area.addEventListener("contextmenu", event => {
+    if (event.target.closest(".text-editor, .sign-editor")) return;       // the menu of the browser
+    event.preventDefault();
+    if (gesture) return;
+    area.focus({preventScroll: true});
+    const index = view.pageAt(event.clientX, event.clientY);
+    if (app.tool === "text") app.setTool("select");
+    if (index < 0) return;
+    const {x, y} = view.toPage(index, event.clientX, event.clientY), page = view.scene.pages[index];
+    const byKey = event.button === 0 && !event.ctrlKey;      // the menu key keeps what is selected
+    if (app.tool === "select" && !byKey) {
+      const hit = hitTest(page, x, y, selectableIds(app.document), SLACK / view.scale), slot = slotAt(page, x, y);
+      if (hit) { if (!app.selection.includes(hit)) app.select([hit]); }
+      else if (!slot || !app.chosenMeasures.includes(slot.measure) || !app.chosenStaves.includes(slot.staff)) app.focusOn(slot);
+    }
+    app.openMenu({page: index, x, y}, event.clientX, event.clientY);
+  });
+
   area.addEventListener("pointerdown", event => {
-    if (event.button !== 0 || gesture) return;
+    if (event.button !== 0 || gesture || (app.onMac && event.ctrlKey)) return;      // on a Mac, a right click
     // Leaves the scroll bars alone.
     const bounds = area.getBoundingClientRect();
     if (event.clientX >= bounds.left + area.clientWidth || event.clientY >= bounds.top + area.clientHeight) return;
@@ -127,10 +146,7 @@ export function attachPointer(app) {
     const {x, y} = view.toPage(index, event.clientX, event.clientY);
     if (app.tool === "notes") { app.input.click(index, x, y, event.shiftKey); return; }
     if (app.tool === "text") {
-      app.setTool("select");
-      const item = newText(app.document, "free", {page: index + 1, x, y});
-      item.anchor.dy -= item.font.size * 0.2;   // centres the line on the pointer
-      app.editText(item, index);
+      app.addTextAt(index, x, y);
       return;
     }
     // With Shift, chosen measures go on to the one that is clicked.

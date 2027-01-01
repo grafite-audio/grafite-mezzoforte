@@ -12,9 +12,10 @@ import {itemsOn, keepOnPage, selectedOn, union} from "./editor/geometry.js";
 import {DURATIONS, NoteInput} from "./editor/note-input.js";
 import {addGrace, deleteEvents, durationName, eventIds, locate} from "./editor/notes.js";
 import {moveNotes} from "./editor/move.js";
-import {clearMeasures, deleteMeasures} from "./editor/measures.js";
+import {addMeasures, clearMeasures, deleteMeasures, insertMeasure} from "./editor/measures.js";
 import {copyMeasures, copyStretch, insertMeasures, overwriteMeasures, parseMeasures, serializeMeasures} from "./editor/measure-clipboard.js";
-import {createHelp, createMenus} from "./editor/menus.js";
+import {keyNames, measureCommands, menuEntries} from "./editor/context-menu.js";
+import {createContextMenu, createHelp, createMenus} from "./editor/menus.js";
 import {MidiKeyboard} from "./editor/midi-keyboard.js";
 import {createMidiWindow} from "./editor/midi-window.js";
 import {createPalettes} from "./editor/palettes.js";
@@ -54,6 +55,7 @@ const app = {
   palette: "notes",  // the group open on the left
   tab: "selection",  // the tab open on the right
   shown: {palette: true, properties: true},
+  onMac: /^Mac/.test(navigator.platform),
   fullScale: SCREEN_PIXELS_PER_MM,
   get document() { return history.document; },
   get tool() { return app.input.active ? "notes" : app.placingText ? "text" : "select"; },
@@ -71,6 +73,11 @@ const app = {
     if (!app.focus) return [];
     const ids = app.document.measures.map(({id}) => id);
     return ids.slice(ids.indexOf(app.focus.measure), ids.indexOf(app.focus.last) + 1);
+  },
+  // The measure that follows the chosen ones, or null at the end.
+  get afterChosen() {
+    const {measures} = app.document;
+    return measures[measures.findIndex(({id}) => id === app.focus.last) + 1]?.id ?? null;
   },
   get chosenStaves() {
     const staves = staffList(app.document).map(({id}) => id);
@@ -138,6 +145,16 @@ const app = {
   chooseStaves(all) { app.allStaves = all; remember(); app.refresh(); },
   describe: () => describe(),
   addText: role => addText(role),
+  addTextAt(index, x, y) {
+    app.setTool("select");
+    const item = newText(app.document, "free", {page: index + 1, x, y});
+    item.anchor.dy -= item.font.size * 0.2;   // centres the line on the pointer
+    app.editText(item, index);
+  },
+  openMenu: (at, x, y) => showMenu(menuEntries(app, at), x, y),
+  insertEmpty(before) {
+    app.attempt(() => app.commit("Insert measure", before ? insertMeasure(app.document, before) : addMeasures(app.document, 1)));
+  },
   transpose: scope => openTranspose(scope),
   drawSelection(marks = []) {
     const chosen = new Set(app.selection);
@@ -222,6 +239,7 @@ const palettes = createPalettes(app, $("palette-groups"), $("palette"));
 const properties = createProperties(app, $("tabs"), $("properties-body"));
 const panels = () => { palettes(); properties(); };
 const pointer = attachPointer(app);
+const showMenu = createContextMenu(keyNames(app.onMac), () => $("pages").focus({preventScroll: true}));
 
 const baseName = () => name ?? fileName(app.document);
 
@@ -448,6 +466,8 @@ function signKey(event, key) {
 // come from its menus. Text fields keep their usual behaviour.
 const inField = event => Boolean(document.querySelector("dialog:modal") || event.target.closest?.("textarea, input:not([type=checkbox])"));
 
+let copiedText = "";     // the last text copied here, in case the clipboard cannot be read
+
 function copy(event) {
   if (inField(event) || pointer.active) return;
   const cut = event.type === "cut";
@@ -460,11 +480,12 @@ function copy(event) {
   }
   event.preventDefault();
   if (!musicIsOpen(app.document)) { fail("The music layer is hidden or locked."); return; }
-  if (chosen) { app.attempt(() => event.clipboardData.setData("text/plain", takeMeasures(cut))); return; }
+  const put = text => { copiedText = text; event.clipboardData.setData("text/plain", text); };
+  if (chosen) { app.attempt(() => put(takeMeasures(cut))); return; }
   app.attempt(() => {
     const copied = copyNotes(app.document, ids);
     app.copied = null;
-    event.clipboardData.setData("text/plain", serializeFragment(copied.fragment));
+    put(serializeFragment(copied.fragment));
     if (cut) app.commit("Cut notes", cutNotes(app.document, copied));
     else app.say("Copied.");
   });
@@ -547,11 +568,24 @@ function paste(event) {
   const insert = between !== null;
   clearTimeout(between);
   between = null;
+  pasteText(event.clipboardData.getData("text/plain"), insert ? {before: pastePlace()?.measure ?? null} : null);
+}
+
+// The menu sends the same event as the keys to copy. To read, it has to ask the
+// browser, which may ask the user the first time.
+app.copyByMenu = type => { if (!document.execCommand(type)) fail("The browser did not copy. Use the keys."); };
+app.pasteByMenu = async (insert = null) => {
+  const score = app.document, text = await navigator.clipboard.readText().catch(() => copiedText);
+  if (app.document === score) pasteText(text, insert);
+};
+
+// `insert`, {before}, puts whole measures between the others, null at the end.
+function pasteText(text, insert) {
   if (!musicIsOpen(app.document)) { fail("The music layer is hidden or locked."); return; }
   app.attempt(() => {
-    const text = event.clipboardData.getData("text/plain"), copy = parseMeasures(text), place = pastePlace();
+    const copy = parseMeasures(text), place = pastePlace();
     if (insert) {
-      if (copy) app.insertCopied(copy, place?.measure ?? null, place?.staff);
+      if (copy) app.insertCopied(copy, insert.before, place?.staff);
       else fail(ONLY_MEASURES);
       return;
     }
@@ -776,7 +810,7 @@ addEventListener("keydown", event => {
   if (arrow && app.selection.length) nudge(...arrow.map(value => value * (app.selectionKind === "sign" ? event.shiftKey ? 1 : 0.25 : event.shiftKey ? 5 : 0.5)));
   else if (["Delete", "Backspace"].includes(event.key) && app.selection.length) app.deleteSelection();
   else if (["Delete", "Backspace"].includes(event.key) && app.focus)
-    app.attempt(() => app.commit("Clear measures", clearMeasures(app.document, app.chosenMeasures, app.chosenStaves)));
+    measureCommands(app).clear();
   else if (["ArrowLeft", "ArrowRight"].includes(event.key) && app.focus && !onButton) stepMeasure(event.key === "ArrowLeft" ? -1 : 1, event.shiftKey);
   else if (event.key === "Enter" && !onButton && app.selection.length === 1 && app.selectionKind !== "note") {
     const [id] = app.selection;

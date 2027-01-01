@@ -46,8 +46,11 @@ button:disabled, select:disabled, input:disabled { opacity: .5; }
 .items { position: absolute; z-index: 5; top: calc(100% + 4px); left: 0; min-width: 220px; padding: 5px; display: flex; flex-direction: column; border: 1px solid var(--edge); border-radius: 6px; background: var(--panel); box-shadow: 0 6px 20px #000a; }
 .items button { display: flex; justify-content: space-between; gap: 20px; border: 0; background: none; text-align: left; font-weight: 500; }
 .items button:is(:hover, :focus-visible) { background: #3a4249; outline: 0; }
-.items [role^=menuitem]::after { content: "✓"; color: var(--amber); }
+.items [aria-checked]::after { content: "✓"; color: var(--amber); }
 .items [aria-checked=false]::after { visibility: hidden; }
+.context { position: fixed; top: 0; max-height: calc(100vh - 8px); overflow-y: auto; outline: 0; }
+.context[hidden] { display: none; }
+.items button:disabled { background: none; }
 .items hr { width: 100%; margin: 4px 0; border: 0; border-top: 1px solid var(--edge); }
 kbd { font: inherit; font-weight: 400; color: var(--muted); }
 .identity { display: flex; align-items: center; gap: 9px; }
