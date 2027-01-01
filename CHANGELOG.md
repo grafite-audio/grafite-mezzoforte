@@ -2,7 +2,7 @@
 
 Public versions only. Until 1.0, anything may still change; scores written with an older version always open.
 
-## 0.22.0, not published yet
+## 0.22.0, 1 January 2027
 
 - **Several scores** open at once, each in its tab, with its own undo, selection, zoom and file.
 - Open and drop take several files together. **File** has Duplicate and Close.
